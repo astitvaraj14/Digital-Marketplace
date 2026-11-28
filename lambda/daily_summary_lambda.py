@@ -1,4 +1,4 @@
-import os
+﻿import os
 import json
 import logging
 import urllib.request
@@ -10,7 +10,7 @@ logger.setLevel(logging.INFO)
 def lambda_handler(event, context):
     logger.info("Executing SmartCart AI Daily Inventory Summary Handler...")
     api_endpoint = os.environ.get(
-        "BACKEND_API_URL", "http://<YOUR_EC2_PUBLIC_IP>/api/v1/summary"
+        "BACKEND_API_URL", "http://54.89.178.22/api/v1/summary"
     )
     api_token = os.environ.get("INTERNAL_SERVICE_TOKEN", "default_internal_token")
 

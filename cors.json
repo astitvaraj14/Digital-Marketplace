@@ -3,7 +3,7 @@
     {
       "AllowedHeaders": ["*"],
       "AllowedMethods": ["GET", "PUT", "POST", "HEAD"],
-      "AllowedOrigins": ["http://localhost", "http://<YOUR_EC2_PUBLIC_IP>"],
+      "AllowedOrigins": ["http://localhost", "http://54.89.178.22"],
       "ExposeHeaders": ["ETag"]
     }
   ]
