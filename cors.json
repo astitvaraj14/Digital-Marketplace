@@ -1,0 +1,10 @@
+{
+  "CORSRules": [
+    {
+      "AllowedHeaders": ["*"],
+      "AllowedMethods": ["GET", "PUT", "POST", "HEAD"],
+      "AllowedOrigins": ["http://localhost", "http://<YOUR_EC2_PUBLIC_IP>"],
+      "ExposeHeaders": ["ETag"]
+    }
+  ]
+}
