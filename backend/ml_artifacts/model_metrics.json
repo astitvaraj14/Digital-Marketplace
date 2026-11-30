@@ -1,0 +1,27 @@
+{
+  "forecaster": {
+    "linear_regression": {
+      "rmse": 2323.6284043819214,
+      "mae": 1661.6869276268283,
+      "r2": -0.010239289164340581
+    },
+    "random_forest": {
+      "rmse": 2455.6496071942124,
+      "mae": 1784.599147058823,
+      "r2": -0.12829768577490075
+    },
+    "selected_model": "LinearRegression"
+  },
+  "segmentation": {
+    "clusters": 3,
+    "silhouette_score": 0.3523394488864527,
+    "segment_labels": {
+      "0": "VIP / High Value",
+      "1": "At-Risk / Inactive",
+      "2": "Regular Customer"
+    }
+  },
+  "status": "SUCCESS",
+  "data_source": "synthetic",
+  "evaluation_note": "Synthetic-data evaluation does not establish real-world performance."
+}
