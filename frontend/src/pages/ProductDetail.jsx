@@ -2,7 +2,17 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
-import { ShoppingCart, Star, ShieldCheck, Truck, ArrowLeft, Store, CheckCircle, AlertCircle } from "lucide-react";
+import {
+  ShoppingCart,
+  Star,
+  ShieldCheck,
+  Truck,
+  ArrowLeft,
+  Store,
+  CheckCircle,
+  AlertCircle,
+  Bot,
+} from "lucide-react";
 
 function ProductDetail() {
   const { id } = useParams();
@@ -18,10 +28,12 @@ function ProductDetail() {
   useEffect(() => {
     const fetchProduct = async () => {
       setLoading(true);
+      setProduct(null);
       try {
         const res = await api.get(`/products/${id}`);
-        if (res.data.success) {
-          setProduct(res.data.data);
+        const item = res.data?.success && res.data?.data ? res.data.data : res.data;
+        if (item && (item._id || item.id || item.title || item.name)) {
+          setProduct(item);
         }
       } catch (err) {
         console.error("Error fetching product detail:", err);
@@ -33,35 +45,71 @@ function ProductDetail() {
     fetchProduct();
   }, [id]);
 
-  // PDF Section 9.3: Add to cart implementation
+  const productId = String(product?._id || product?.id || id);
+  const productTitle = product?.title || product?.name || "Unnamed Product";
+  const productImage =
+    product?.imageUrl ||
+    product?.image ||
+    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop";
+  const categoryLabel =
+    typeof product?.categoryId === "object"
+      ? product.categoryId?.name
+      : product?.category || "Product";
+
   const addToCart = async () => {
     if (!user) {
       alert("Please login as a customer to add items to your cart");
       navigate("/login");
-      return;
+      return false;
     }
 
     if (user.role !== "customer") {
       alert(`Role '${user.role}' cannot add products to cart. Please login as a customer.`);
-      return;
+      return false;
     }
 
     setAdding(true);
     setFeedback({ type: "", message: "" });
 
     try {
-      await api.post("/cart", {
-        productId: product._id,
-        quantity: quantity,
-      });
+      const currentRes = await api.get("/cart");
+      const existingRawItems = Array.isArray(currentRes.data?.items)
+        ? currentRes.data.items
+        : Array.isArray(currentRes.data?.data?.items)
+        ? currentRes.data.data.items
+        : [];
 
-      setFeedback({ type: "success", message: `${product.name} added to cart!` });
-      // native alert popup as requested in contract
+      const mergedMap = new Map();
+      for (const item of existingRawItems) {
+        const pid = String(item.product_id || item.productId?._id || item.productId || "");
+        const qty = Number(item.quantity || 0);
+        if (pid && qty > 0) {
+          mergedMap.set(pid, (mergedMap.get(pid) || 0) + qty);
+        }
+      }
+
+      const nextQty = (mergedMap.get(productId) || 0) + Number(quantity || 1);
+      mergedMap.set(productId, nextQty);
+
+      const itemsPayload = Array.from(mergedMap.entries()).map(([product_id, qty]) => ({
+        product_id,
+        quantity: qty,
+      }));
+
+      await api.put("/cart", { items: itemsPayload });
+      window.dispatchEvent(new Event("cart-updated"));
+
+      setFeedback({ type: "success", message: `${productTitle} added to cart!` });
       alert("Product added to cart");
+      return true;
     } catch (error) {
-      const errMsg = error.response?.data?.message || "Unable to add product";
+      const errMsg =
+        error.response?.data?.detail ||
+        error.response?.data?.message ||
+        "Unable to add product";
       setFeedback({ type: "error", message: errMsg });
       alert(errMsg);
+      return false;
     } finally {
       setAdding(false);
     }
@@ -80,9 +128,12 @@ function ProductDetail() {
       <div className="max-w-3xl mx-auto my-16 p-8 bg-white rounded-3xl text-center shadow-sm border border-slate-200">
         <AlertCircle className="w-16 h-16 text-rose-500 mx-auto mb-4" />
         <h2 className="text-2xl font-bold text-slate-800">Product Not Found</h2>
-        <p className="text-slate-500 mt-2">The requested product might have been removed or unavailable.</p>
+        <p className="text-slate-500 mt-2">
+          The requested product might have been removed or unavailable.
+        </p>
         <button
-          onClick={() => navigate("/")}
+          type="button"
+          onClick={() => navigate("/catalog")}
           className="mt-6 px-6 py-2.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition"
         >
           Return to Marketplace
@@ -92,13 +143,14 @@ function ProductDetail() {
   }
 
   const isSeller = typeof product.sellerId === "object" ? product.sellerId : null;
+  const stockCount = Number(product.stock) || 0;
 
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto">
-        {/* Back Button */}
         <button
-          onClick={() => navigate("/")}
+          type="button"
+          onClick={() => navigate("/catalog")}
           className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-indigo-600 transition mb-6"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -106,46 +158,66 @@ function ProductDetail() {
         </button>
 
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-2 gap-8 p-6 lg:p-10">
-          {/* Image Column */}
           <div className="space-y-4">
             <div className="relative aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
               <img
-                src={product.image || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop"}
-                alt={product.name}
+                src={productImage}
+                alt={productTitle}
                 className="w-full h-full object-cover"
               />
               <span
                 className={`absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-bold text-white shadow-md ${
-                  product.stock > 0 ? "bg-emerald-600" : "bg-rose-600"
+                  stockCount > 0 ? "bg-emerald-600" : "bg-rose-600"
                 }`}
               >
-                {product.stock > 0 ? `In Stock (${product.stock})` : "Out of Stock"}
+                {stockCount > 0 ? `In Stock (${stockCount})` : "Out of Stock"}
               </span>
             </div>
           </div>
 
-          {/* Product Details Column */}
           <div className="flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <span className="bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1 rounded-full border border-indigo-100">
-                  {typeof product.categoryId === "object" ? product.categoryId.name : "Product"}
+                  {categoryLabel}
                 </span>
                 <div className="flex items-center gap-1 text-amber-500">
                   <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  <span className="text-sm font-bold text-slate-700">{product.rating || 4.8}</span>
+                  <span className="text-sm font-bold text-slate-700">
+                    {Number(product.rating) > 0 ? Number(product.rating).toFixed(1) : "0.0"}
+                  </span>
                 </div>
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                {product.name}
+                {productTitle}
               </h1>
 
-              <div className="mt-4 flex items-baseline gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
                 <span className="text-3xl font-extrabold text-indigo-600">
-                  ₹{Number(product.price).toLocaleString("en-IN")}
+                  ₹{Number(product.price || 0).toLocaleString("en-IN")}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">Inclusive of all taxes</span>
+                <span className="text-xs text-slate-400 font-medium">
+                  Inclusive of all taxes
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("open-ai-assistant", {
+                        detail: {
+                          prompt: `Tell me about "${productTitle}" (₹${Number(
+                            product.price || 0
+                          )}). Is it good value based on its specs, stock, and customer reviews?`,
+                        },
+                      })
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold transition"
+                >
+                  <Bot className="w-4 h-4" />
+                  <span>Ask AI about this product</span>
+                </button>
               </div>
 
               <div className="mt-6 pt-6 border-t border-slate-100">
@@ -157,7 +229,6 @@ function ProductDetail() {
                 </p>
               </div>
 
-              {/* Seller Information */}
               {isSeller && (
                 <div className="mt-6 p-4 rounded-2xl bg-slate-50 border border-slate-200/60 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -177,11 +248,19 @@ function ProductDetail() {
                   </span>
                 </div>
               )}
+
+              {feedback.message && (
+                <p
+                  className={`mt-4 text-sm font-semibold ${
+                    feedback.type === "success" ? "text-emerald-600" : "text-rose-600"
+                  }`}
+                >
+                  {feedback.message}
+                </p>
+              )}
             </div>
 
-            {/* Actions & Add to Cart */}
             <div className="mt-8 pt-6 border-t border-slate-100 space-y-4">
-              {/* Quantity Selector */}
               <div className="flex items-center gap-4">
                 <span className="text-sm font-bold text-slate-700">Quantity:</span>
                 <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white shadow-sm">
@@ -198,21 +277,23 @@ function ProductDetail() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
-                    disabled={quantity >= product.stock}
+                    onClick={() =>
+                      setQuantity(Math.min(Math.max(1, stockCount), quantity + 1))
+                    }
+                    disabled={quantity >= stockCount}
                     className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold transition disabled:opacity-40"
                   >
                     +
                   </button>
                 </div>
-                <span className="text-xs text-slate-400">Max limit: {product.stock} units</span>
+                <span className="text-xs text-slate-400">Max limit: {stockCount} units</span>
               </div>
 
-              {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
                 <button
+                  type="button"
                   onClick={addToCart}
-                  disabled={product.stock <= 0 || adding}
+                  disabled={stockCount <= 0 || adding}
                   className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-200 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart className="w-5 h-5" />
@@ -220,18 +301,18 @@ function ProductDetail() {
                 </button>
 
                 <button
-                  onClick={() => {
-                    addToCart();
-                    navigate("/cart");
+                  type="button"
+                  onClick={async () => {
+                    const ok = await addToCart();
+                    if (ok) navigate("/cart");
                   }}
-                  disabled={product.stock <= 0}
+                  disabled={stockCount <= 0 || adding}
                   className="px-6 py-4 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl transition shadow-md disabled:opacity-50"
                 >
                   Buy Now
                 </button>
               </div>
 
-              {/* Trust Badges */}
               <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100 text-xs text-slate-500">
                 <div className="flex items-center gap-2">
                   <Truck className="w-4 h-4 text-indigo-500" />

@@ -2,25 +2,35 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
-import { Trash2, ShoppingCart, ArrowRight, ArrowLeft, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { Trash2, ShoppingCart, ArrowRight, ArrowLeft, ShieldCheck } from "lucide-react";
 
 function Cart() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [cart, setCart] = useState(null);
+  const [cart, setCart] = useState({ items: [], total_amount: 0 });
   const [loading, setLoading] = useState(true);
   const [checkingOut, setCheckingOut] = useState(false);
-  const [shippingAddress, setShippingAddress] = useState(user?.address || "123 Market Street, Bengaluru");
+  const [shippingAddress, setShippingAddress] = useState(
+    user?.address || "123 Market Street, Bengaluru"
+  );
+  const [paymentMethod, setPaymentMethod] = useState("Credit Card");
+
+  const normalizeCartData = (raw) => {
+    const payload = raw?.success && raw?.data ? raw.data : raw || {};
+    return {
+      items: Array.isArray(payload.items) ? payload.items : [],
+      total_amount: Number(payload.total_amount || 0),
+    };
+  };
 
   const fetchCart = async () => {
     setLoading(true);
     try {
       const res = await api.get("/cart");
-      if (res.data.success) {
-        setCart(res.data.data);
-      }
+      setCart(normalizeCartData(res.data));
     } catch (err) {
       console.error("Error fetching cart:", err);
+      setCart({ items: [], total_amount: 0 });
     } finally {
       setLoading(false);
     }
@@ -30,6 +40,18 @@ function Cart() {
     fetchCart();
   }, []);
 
+  const persistCartItems = async (nextItems) => {
+    const payloadItems = nextItems
+      .filter((it) => Number(it.quantity) > 0)
+      .map((it) => ({
+        product_id: String(it.product_id),
+        quantity: Number(it.quantity),
+      }));
+
+    const res = await api.put("/cart", { items: payloadItems });
+    setCart(normalizeCartData(res.data));
+  };
+
   const handleUpdateQuantity = async (productId, currentQty, delta) => {
     const newQty = currentQty + delta;
     if (newQty <= 0) {
@@ -37,38 +59,37 @@ function Cart() {
     }
 
     try {
-      const res = await api.put(`/cart/item/${productId}`, { quantity: newQty });
-      if (res.data.success) {
-        setCart(res.data.data);
-      }
+      const updated = (cart.items || []).map((it) =>
+        String(it.product_id) === String(productId) ? { ...it, quantity: newQty } : it
+      );
+      await persistCartItems(updated);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to update quantity");
+      alert(err.response?.data?.detail || err.response?.data?.message || "Failed to update quantity");
     }
   };
 
   const handleRemoveItem = async (productId) => {
     try {
-      const res = await api.delete(`/cart/item/${productId}`);
-      if (res.data.success) {
-        setCart(res.data.data);
-      }
+      const remaining = (cart.items || []).filter(
+        (it) => String(it.product_id) !== String(productId)
+      );
+      await persistCartItems(remaining);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to remove item");
+      alert(err.response?.data?.detail || err.response?.data?.message || "Failed to remove item");
     }
   };
 
   const handleClearCart = async () => {
     if (!window.confirm("Are you sure you want to clear your cart?")) return;
     try {
-      await api.delete("/cart");
-      fetchCart();
+      await persistCartItems([]);
     } catch (err) {
-      alert("Failed to clear cart");
+      alert(err.response?.data?.detail || "Failed to clear cart");
     }
   };
 
   const handleCheckout = async () => {
-    if (!cart || !cart.items || cart.items.length === 0) {
+    if (!cart?.items || cart.items.length === 0) {
       alert("Your cart is empty");
       return;
     }
@@ -80,27 +101,17 @@ function Cart() {
 
     setCheckingOut(true);
     try {
-      const orderItemsPayload = cart.items.map((item) => ({
-        product: item.productId?._id || item.productId,
-        quantity: item.quantity,
-      }));
-
       const res = await api.post("/orders", {
-        items: orderItemsPayload,
-        shippingAddress: shippingAddress.trim(),
+        shipping_address: shippingAddress.trim(),
+        payment_method: paymentMethod,
       });
 
-      if (res.status === 201 || res.data?.order || res.data?.success) {
-        try {
-          await api.delete("/cart");
-        } catch (e) {
-          // ignore cart clear error if any
-        }
+      if (res.status === 201 || res.data?._id || res.data?.id) {
         alert("Order placed successfully! Redirecting to your orders.");
         navigate("/orders");
       }
     } catch (err) {
-      alert(err.response?.data?.message || "Checkout failed. Please try again.");
+      alert(err.response?.data?.detail || err.response?.data?.message || "Checkout failed. Please try again.");
     } finally {
       setCheckingOut(false);
     }
@@ -116,8 +127,8 @@ function Cart() {
 
   const items = cart?.items || [];
   const subtotal = items.reduce((acc, item) => {
-    const price = item.productId ? item.productId.price : 0;
-    return acc + price * item.quantity;
+    const price = Number(item.price ?? item.productId?.price ?? 0);
+    return acc + price * Number(item.quantity || 0);
   }, 0);
 
   const shipping = subtotal > 0 ? (subtotal > 2000 ? 0 : 99) : 0;
@@ -139,6 +150,7 @@ function Cart() {
 
           {items.length > 0 && (
             <button
+              type="button"
               onClick={handleClearCart}
               className="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 rounded-xl transition"
             >
@@ -155,7 +167,8 @@ function Cart() {
               Looks like you haven't added any products to your shopping cart yet.
             </p>
             <button
-              onClick={() => navigate("/")}
+              type="button"
+              onClick={() => navigate("/catalog")}
               className="mt-6 inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg transition"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -164,40 +177,42 @@ function Cart() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Items List */}
             <div className="lg:col-span-2 space-y-4">
               {items.map((item) => {
-                const product = item.productId;
-                if (!product) return null;
+                const pid = String(item.product_id || item.productId?._id || item.productId);
+                const title = item.title || item.productId?.title || item.productId?.name || "Product";
+                const price = Number(item.price ?? item.productId?.price ?? 0);
+                const imgUrl =
+                  item.imageUrl ||
+                  item.productId?.imageUrl ||
+                  item.productId?.image ||
+                  "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop";
 
                 return (
                   <div
-                    key={item._id || product._id}
+                    key={pid}
                     className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-center gap-4 transition hover:border-slate-300"
                   >
                     <img
-                      src={product.image || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop"}
-                      alt={product.name}
+                      src={imgUrl}
+                      alt={title}
                       className="w-24 h-24 object-cover rounded-xl bg-slate-100 flex-shrink-0"
                     />
 
                     <div className="flex-1 w-full text-center sm:text-left">
                       <h3 className="font-bold text-slate-800 text-base line-clamp-1">
-                        {product.name}
+                        {title}
                       </h3>
-                      <p className="text-xs text-slate-400 mt-1 line-clamp-1">
-                        {product.description}
-                      </p>
                       <p className="text-indigo-600 font-extrabold text-lg mt-2">
-                        ₹{Number(product.price).toLocaleString("en-IN")}
+                        ₹{price.toLocaleString("en-IN")}
                       </p>
                     </div>
 
-                    {/* Quantity Controls */}
                     <div className="flex items-center gap-3">
                       <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
                         <button
-                          onClick={() => handleUpdateQuantity(product._id, item.quantity, -1)}
+                          type="button"
+                          onClick={() => handleUpdateQuantity(pid, Number(item.quantity), -1)}
                           className="px-3 py-1.5 text-slate-700 font-bold hover:bg-slate-200 transition"
                         >
                           -
@@ -206,7 +221,8 @@ function Cart() {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => handleUpdateQuantity(product._id, item.quantity, 1)}
+                          type="button"
+                          onClick={() => handleUpdateQuantity(pid, Number(item.quantity), 1)}
                           className="px-3 py-1.5 text-slate-700 font-bold hover:bg-slate-200 transition"
                         >
                           +
@@ -214,7 +230,8 @@ function Cart() {
                       </div>
 
                       <button
-                        onClick={() => handleRemoveItem(product._id)}
+                        type="button"
+                        onClick={() => handleRemoveItem(pid)}
                         className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
                         title="Remove item"
                       >
@@ -226,14 +243,12 @@ function Cart() {
               })}
             </div>
 
-            {/* Order Summary Column */}
             <div className="space-y-6">
               <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
                 <h3 className="text-lg font-bold text-slate-900 border-b border-slate-100 pb-4">
                   Order Summary
                 </h3>
 
-                {/* Address Field */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                     Shipping Address
@@ -245,6 +260,21 @@ function Cart() {
                     className="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-slate-50"
                     placeholder="Enter delivery address..."
                   />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Payment Method
+                  </label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className="w-full p-3 border border-slate-200 rounded-xl text-xs bg-slate-50"
+                  >
+                    <option value="Credit Card">Credit Card</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Cash on Delivery">Cash on Delivery</option>
+                  </select>
                 </div>
 
                 <div className="space-y-3 text-sm pt-2">
@@ -271,6 +301,7 @@ function Cart() {
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleCheckout}
                   disabled={checkingOut}
                   className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"

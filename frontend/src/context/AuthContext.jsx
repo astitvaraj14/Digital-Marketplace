@@ -1,4 +1,3 @@
-
 import React, {
   createContext,
   useContext,
@@ -34,13 +33,15 @@ export const AuthProvider = ({ children }) => {
 
       setUser(userData);
 
-      return { success: true };
+      return { success: true, user: userData };
 
     } catch (error) {
       return {
         success: false,
         message:
-          error.response?.data?.detail || 'Authentication failed'
+          error.response?.data?.detail ||
+          error.response?.data?.message ||
+          'Authentication failed'
       };
 
     } finally {

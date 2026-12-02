@@ -6,8 +6,10 @@ function ProductCard({ product }) {
   const navigate = useNavigate();
 
   const productId = product?._id || product?.id;
+  const productTitle = product?.title || product?.name || "Unnamed Product";
 
   const image =
+    product?.imageUrl ||
     product?.image ||
     "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop";
 
@@ -33,7 +35,7 @@ function ProductCard({ product }) {
       <div className="relative overflow-hidden bg-slate-100 h-52">
         <img
           src={image}
-          alt={product?.name || "Product"}
+          alt={productTitle}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />
 
@@ -69,9 +71,9 @@ function ProductCard({ product }) {
             </span>
           </div>
 
-          {/* Name */}
+          {/* Name / Title */}
           <h3 className="text-lg font-bold text-slate-800 group-hover:text-indigo-600 transition-colors line-clamp-1">
-            {product?.name || "Unnamed Product"}
+            {productTitle}
           </h3>
 
           {/* Description */}
@@ -94,6 +96,7 @@ function ProductCard({ product }) {
           </div>
 
           <button
+            type="button"
             onClick={handleViewProduct}
             disabled={!productId}
             className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-indigo-100 hover:shadow-lg active:scale-95"

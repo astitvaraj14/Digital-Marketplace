@@ -18,18 +18,25 @@ const Login = () => {
     setLoading(true);
 
     try {
-      const data = await login(email, password);
+      const result = await login(email, password);
 
-      if (data.user.role === "seller") {
+      if (!result.success) {
+        setError(result.message || "Login failed");
+        return;
+      }
+
+      const role = result.user?.role;
+      if (role === "seller") {
         navigate("/seller");
-      } else if (data.user.role === "admin") {
+      } else if (role === "admin") {
         navigate("/admin");
       } else {
         navigate("/");
       }
-    } catch (error) {
+    } catch (err) {
       setError(
-        error.response?.data?.message ||
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
           "Login failed"
       );
     } finally {

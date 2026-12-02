@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.db.mongodb import close_mongo_connection, connect_to_mongo
-from app.routers import admin, auth, cart_orders, products, reviews
+from app.routers import admin, ai, auth, cart_orders, products, reviews
 
 logging.basicConfig(
     level=logging.INFO,
@@ -58,3 +58,4 @@ app.include_router(products.router, prefix=settings.API_V1_STR)
 app.include_router(cart_orders.router, prefix=settings.API_V1_STR)
 app.include_router(reviews.router, prefix=settings.API_V1_STR)
 app.include_router(admin.router, prefix=settings.API_V1_STR)
+app.include_router(ai.router, prefix=settings.API_V1_STR)
