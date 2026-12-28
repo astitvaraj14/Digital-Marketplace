@@ -49,6 +49,25 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Register function
+  const register = async (formData) => {
+    setLoading(true);
+
+    try {
+      const response = await api.post('/auth/register', formData);
+      const { access_token, user: userData } = response.data;
+
+      localStorage.setItem('smartcart_token', access_token);
+      localStorage.setItem('smartcart_user', JSON.stringify(userData));
+
+      setUser(userData);
+
+      return response.data;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Logout function
   const logout = () => {
     localStorage.removeItem('smartcart_token');
@@ -61,7 +80,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ user, login, logout, loading }}
+      value={{ user, login, register, logout, loading }}
     >
       {children}
     </AuthContext.Provider>
