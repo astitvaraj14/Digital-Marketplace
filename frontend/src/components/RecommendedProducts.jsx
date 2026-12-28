@@ -1,112 +1,85 @@
+import React, { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
+import api from "../api/axios";
+import { resolveFallbackImage, resolveProductImage } from "../utils/productImage";
 
-import React, { useEffect, useState } from 'react';
-
-import api from '../api/axios';
-import { Sparkles } from 'lucide-react';
-
-const RecommendedProducts = () => {
+const RecommendedProducts = ({ onSelectCategory }) => {
   const [items, setItems] = useState([]);
+  const [source, setSource] = useState("");
 
-  // Fetch AI recommended products
   useEffect(() => {
-    api.get('/ml/recommendations')
+    api
+      .get("/ml/recommend/1?top_n=5")
       .then((res) => {
-        setItems(res.data);
+        const recs = Array.isArray(res.data?.recommendations)
+          ? res.data.recommendations
+          : Array.isArray(res.data)
+          ? res.data
+          : [];
+        setItems(recs);
+        setSource(res.data?.source || "hybrid_model");
       })
       .catch(() => {
-        setItems([
-          {
-            id: 101,
-            title: 'AI Noise-Canceling Headphones',
-            price: 199.99
-          },
-          {
-            id: 102,
-            title: 'Ergonomic Desk Mat',
-            price: 29.99
-          },
-          {
-            id: 103,
-            title: 'Ultra-Wide Monitor 34"',
-            price: 499.99
-          }
-        ]);
+        setItems([]);
       });
   }, []);
 
-  return (
-    <div
-      style={{
-        background: 'linear-gradient(90deg, #F0F9FF 0%, #E0F2FE 100%)',
-        padding: '16px',
-        borderRadius: '8px',
-        marginBottom: '24px'
-      }}
-    >
-      {/* Section Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          marginBottom: '12px'
-        }}
-      >
-        <Sparkles size={16} color="#0284C7" />
+  if (items.length === 0) {
+    return null;
+  }
 
-        <h3
-          style={{
-            margin: 0,
-            fontSize: '14px',
-            color: '#0369A1'
-          }}
-        >
-          Recommended For You
-        </h3>
+  return (
+    <section className="mb-8 rounded-2xl border border-teal-200/80 bg-gradient-to-r from-teal-50/90 via-white to-sky-50/80 p-4 sm:p-5 shadow-sm">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white">
+            <Sparkles size={15} />
+          </span>
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-900">Recommended For You</h3>
+            <p className="text-[11px] text-slate-500">Personalized picks from our Hybrid ML engine</p>
+          </div>
+        </div>
+        {source && (
+          <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 border border-teal-200">
+            {source.replace(/_/g, " ")}
+          </span>
+        )}
       </div>
 
-      {/* Recommended Products */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '16px',
-          overflowX: 'auto'
-        }}
-      >
+      <div className="flex gap-3.5 overflow-x-auto pb-1">
         {items.map((item) => (
-          <div
-            key={item.id}
-            style={{
-              backgroundColor: '#FFFFFF',
-              padding: '12px',
-              borderRadius: '6px',
-              minWidth: '180px',
-              border: '1px solid #BAE6FD'
-            }}
+          <button
+            type="button"
+            key={item.product_id || item.id || item.title}
+            onClick={() => onSelectCategory && item.category && onSelectCategory(item.category)}
+            className="flex min-w-[200px] max-w-[220px] items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition hover:border-indigo-500 hover:shadow-md"
           >
-            <p
-              style={{
-                margin: '0 0 4px',
-                fontSize: '12px',
-                fontWeight: 'bold'
+            <img
+              src={resolveProductImage(item)}
+              alt={item.title}
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = resolveFallbackImage(item);
               }}
-            >
-              {item.title}
-            </p>
-
-            <p
-              style={{
-                margin: 0,
-                fontSize: '11px',
-                color: '#0284C7'
-              }}
-            >
-              $ {Number(item.price).toFixed(2)}
-            </p>
-          </div>
+              className="h-12 w-12 flex-shrink-0 rounded-lg bg-slate-100 object-cover"
+            />
+            <div className="min-w-0">
+              {item.category && (
+                <span className="block truncate text-[10px] font-semibold uppercase text-indigo-600">
+                  {item.category}
+                </span>
+              )}
+              <p className="truncate text-xs font-bold text-slate-900">{item.title}</p>
+              <p className="text-xs font-extrabold text-slate-800 mt-0.5">
+                ₹{Number(item.price || 0).toLocaleString("en-IN")}
+              </p>
+            </div>
+          </button>
         ))}
       </div>
-    </div>
+    </section>
   );
 };
 

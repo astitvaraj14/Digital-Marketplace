@@ -7,6 +7,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.security import RoleChecker, get_current_user
 from app.db.mongodb import get_database
 from app.models.schemas import ProductCreate, ProductResponse, ProductUpdate
+from app.services.image_search import detect_product_image
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
@@ -16,6 +17,8 @@ require_seller_or_admin = RoleChecker(["seller", "admin"])
 def _serialize_product(doc: dict) -> dict:
     serialized = dict(doc)
     serialized["_id"] = str(serialized["_id"])
+    serialized["title"] = serialized.get("title") or serialized.get("name") or "Untitled Product"
+    serialized["description"] = serialized.get("description") or ""
     serialized["seller_id"] = str(serialized.get("seller_id", ""))
     serialized.setdefault("rating", 0.0)
     serialized.setdefault("numReviews", 0)
@@ -55,6 +58,14 @@ async def list_products(
     return [ProductResponse.model_validate(_serialize_product(doc)) for doc in docs]
 
 
+@router.get("/detect-image")
+async def detect_image_for_product(
+    query: str = Query(..., min_length=2),
+    category: Optional[str] = Query(default=None),
+):
+    return await detect_product_image(query=query, category=category)
+
+
 @router.get("/{product_id}", response_model=ProductResponse)
 async def get_product(
     product_id: str,
@@ -79,6 +90,13 @@ async def create_product(
     current_user: dict = Depends(require_seller_or_admin),
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
+    raw_image = (payload.imageUrl or "").strip()
+    if not raw_image or "via.placeholder.com" in raw_image:
+        detected = await detect_product_image(payload.title, payload.category)
+        resolved_image = detected["imageUrl"]
+    else:
+        resolved_image = raw_image
+
     doc = {
         "title": payload.title.strip(),
         "description": payload.description.strip(),
@@ -86,7 +104,7 @@ async def create_product(
         "category": payload.category.strip(),
         "stock": payload.stock,
         "seller_id": str(current_user["id"]),
-        "imageUrl": payload.imageUrl,
+        "imageUrl": resolved_image,
         "rating": 0.0,
         "numReviews": 0,
         "createdAt": datetime.now(timezone.utc),

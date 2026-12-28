@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 
 import api from "./api/axios";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -17,6 +17,7 @@ import Marketplace from "./pages/Marketplace";
 import ProductDetail from "./pages/ProductDetail";
 import Cart from "./pages/Cart";
 import Orders from "./pages/customer/Orders";
+import HelpSupport from "./pages/customer/HelpSupport";
 
 // Authentication
 import Login from "./pages/Login";
@@ -91,7 +92,7 @@ const AppShell = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar
         onToggleAssistant={() => setIsAssistantOpen((prev) => !prev)}
         cartCount={cartCount}
@@ -104,7 +105,7 @@ const AppShell = () => {
         onPromptConsumed={() => setAssistantPrompt("")}
       />
 
-      <main>
+      <main className={`flex-1 transition-all duration-200 ${isAssistantOpen ? "lg:pr-[380px]" : ""}`}>
         <Routes>
           {/* CUSTOMER / MARKETPLACE */}
           <Route path="/" element={<Marketplace />} />
@@ -140,6 +141,14 @@ const AppShell = () => {
             element={
               <ProtectedRoute roles={["customer"]}>
                 <Orders />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/support"
+            element={
+              <ProtectedRoute roles={["customer"]}>
+                <HelpSupport />
               </ProtectedRoute>
             }
           />
@@ -221,6 +230,28 @@ const AppShell = () => {
           />
         </Routes>
       </main>
+
+      <footer className={`border-t border-slate-200 bg-white py-6 text-xs text-slate-500 transition-all duration-200 ${isAssistantOpen ? "lg:pr-[380px]" : ""}`}>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2 font-bold text-slate-800">
+            <span>SmartCart AI</span>
+            <span className="font-normal text-slate-400">• Intelligent Multi-Vendor Marketplace</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link to="/catalog" className="hover:text-indigo-700">Catalog</Link>
+            <Link to="/cart" className="hover:text-indigo-700">Cart</Link>
+            <Link to="/orders" className="hover:text-indigo-700">Orders</Link>
+            <Link to="/support" className="hover:text-indigo-700">Help & Support</Link>
+            <button
+              type="button"
+              onClick={() => setIsAssistantOpen(true)}
+              className="font-semibold text-indigo-700 hover:underline"
+            >
+              Ask AI Assistant
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };

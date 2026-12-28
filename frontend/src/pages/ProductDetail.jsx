@@ -161,6 +161,7 @@ function ProductDetail() {
               <img
                 src={productImage}
                 alt={productTitle}
+                referrerPolicy="no-referrer"
                 onError={(e) => {
                   e.currentTarget.onerror = null;
                   e.currentTarget.src = resolveFallbackImage(product);

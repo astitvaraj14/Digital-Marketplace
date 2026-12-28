@@ -1,48 +1,49 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { X, Send, Bot } from 'lucide-react';
-import api from '../api/axios';
+import React, { useEffect, useState, useCallback, useRef } from "react";
+import { X, Send, Bot } from "lucide-react";
+import api from "../api/axios";
 
 const QUICK_PROMPTS = [
-  'Top rated products',
-  'Cheapest in stock',
-  'Compare electronics',
+  "Top rated products",
+  "Cheapest in stock",
+  "Compare electronics",
 ];
 
 const AIShoppingAssistant = ({
   isOpen,
   onClose,
-  initialPrompt = '',
+  initialPrompt = "",
   onPromptConsumed,
 }) => {
   const [messages, setMessages] = useState([
     {
-      sender: 'bot',
-      text: 'Hello! I am SmartCart AI. Ask about products, prices, ratings, comparisons, or order stats.',
+      sender: "bot",
+      text: "Hello! I am SmartCart AI. Ask about products, prices, ratings, comparisons, or order stats.",
     },
   ]);
 
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const endRef = useRef(null);
 
   const sendText = useCallback(
     async (rawText) => {
-      const userMsg = (rawText || '').trim();
+      const userMsg = (rawText || "").trim();
       if (!userMsg || loading) return;
 
-      setMessages((prev) => [...prev, { sender: 'user', text: userMsg }]);
-      setInput('');
+      setMessages((prev) => [...prev, { sender: "user", text: userMsg }]);
+      setInput("");
       setLoading(true);
 
       try {
-        const response = await api.post('/ai/chat', { message: userMsg });
+        const response = await api.post("/ai/chat", { message: userMsg });
         setMessages((prev) => [
           ...prev,
-          { sender: 'bot', text: response.data.reply },
+          { sender: "bot", text: response.data.reply },
         ]);
       } catch {
         setMessages((prev) => [
           ...prev,
-          { sender: 'bot', text: 'Unable to reach AI assistant right now.' },
+          { sender: "bot", text: "Unable to reach AI assistant right now." },
         ]);
       } finally {
         setLoading(false);
@@ -60,169 +61,109 @@ const AIShoppingAssistant = ({
     }
   }, [isOpen, initialPrompt, onPromptConsumed, sendText]);
 
+  useEffect(() => {
+    if (endRef.current) {
+      endRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, loading]);
+
   if (!isOpen) {
     return null;
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        right: 0,
-        top: 0,
-        bottom: 0,
-        width: '380px',
-        backgroundColor: '#FFFFFF',
-        boxShadow: '-4px 0 16px rgba(0,0,0,0.1)',
-        display: 'flex',
-        flexDirection: 'column',
-        zIndex: 1100,
-      }}
-    >
-      {/* Assistant Header */}
+    <>
+      {/* Mobile backdrop only */}
       <div
-        style={{
-          padding: '16px',
-          backgroundColor: '#0F172A',
-          color: '#FFFFFF',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Bot size={18} style={{ color: '#38BDF8' }} />
-          <span style={{ fontWeight: 'bold' }}>SmartCart AI Assistant</span>
+        onClick={onClose}
+        className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+      />
+
+      <aside className="fixed bottom-0 right-0 top-[52px] z-30 flex w-full max-w-[380px] flex-col border-l border-slate-200 bg-white shadow-2xl lg:shadow-lg">
+        {/* Assistant Header */}
+        <div className="flex items-center justify-between bg-indigo-950 px-4 py-3 text-white">
+          <div className="flex items-center gap-2">
+            <Bot size={18} className="text-amber-400" />
+            <span className="text-sm font-bold">SmartCart AI Assistant</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close AI Assistant"
+            className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+          >
+            <X size={18} />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#FFFFFF',
-            cursor: 'pointer',
-          }}
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      {/* Quick Prompts */}
-      <div
-        style={{
-          padding: '10px 14px',
-          borderBottom: '1px solid #E2E8F0',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '6px',
-          backgroundColor: '#F8FAFC',
-        }}
-      >
-        {QUICK_PROMPTS.map((qp) => (
-          <button
-            key={qp}
-            type="button"
-            disabled={loading}
-            onClick={() => sendText(qp)}
-            style={{
-              fontSize: '11px',
-              padding: '4px 10px',
-              borderRadius: '999px',
-              border: '1px solid #CBD5E1',
-              backgroundColor: '#FFFFFF',
-              color: '#334155',
-              cursor: 'pointer',
-            }}
-          >
-            {qp}
-          </button>
-        ))}
-      </div>
-
-      {/* Chat Messages */}
-      <div
-        style={{
-          flex: 1,
-          padding: '16px',
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-        }}
-      >
-        {messages.map((m, idx) => (
-          <div
-            key={idx}
-            style={{
-              alignSelf: m.sender === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: '85%',
-            }}
-          >
-            <div
-              style={{
-                backgroundColor: m.sender === 'user' ? '#38BDF8' : '#F1F5F9',
-                color: m.sender === 'user' ? '#0F172A' : '#334155',
-                padding: '10px 14px',
-                borderRadius: '12px',
-                fontSize: '12px',
-                whiteSpace: 'pre-line',
-              }}
+        {/* Quick Prompts */}
+        <div className="flex flex-wrap gap-1.5 border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
+          {QUICK_PROMPTS.map((qp) => (
+            <button
+              key={qp}
+              type="button"
+              disabled={loading}
+              onClick={() => sendText(qp)}
+              className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-500 hover:text-indigo-700"
             >
-              {m.text}
+              {qp}
+            </button>
+          ))}
+        </div>
+
+        {/* Chat Messages */}
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+          {messages.map((m, idx) => (
+            <div
+              key={idx}
+              className={`max-w-[85%] ${
+                m.sender === "user" ? "self-end" : "self-start"
+              }`}
+            >
+              <div
+                className={`whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                  m.sender === "user"
+                    ? "bg-indigo-600 font-medium text-white"
+                    : "bg-slate-100 text-slate-800"
+                }`}
+              >
+                {m.text}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
 
-        {loading && (
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>
-            AI is formulating a response...
-          </div>
-        )}
-      </div>
+          {loading && (
+            <div className="text-xs font-medium text-slate-400">
+              AI is formulating a response...
+            </div>
+          )}
+          <div ref={endRef} />
+        </div>
 
-      {/* Message Input */}
-      <div
-        style={{
-          padding: '16px',
-          borderTop: '1px solid #E2E8F0',
-          display: 'flex',
-          gap: '8px',
-        }}
-      >
-        <input
-          type="text"
-          placeholder="Ask anything..."
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && sendText(input)}
-          style={{
-            flex: 1,
-            padding: '8px 12px',
-            borderRadius: '6px',
-            border: '1px solid #CBD5E1',
-            fontSize: '12px',
-          }}
-        />
+        {/* Message Input */}
+        <div className="flex gap-2 border-t border-slate-200 bg-white p-3">
+          <input
+            type="text"
+            placeholder="Ask anything..."
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && sendText(input)}
+            className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-indigo-600 focus:outline-none"
+          />
 
-        <button
-          type="button"
-          onClick={() => sendText(input)}
-          disabled={loading || !input.trim()}
-          style={{
-            backgroundColor: '#0F172A',
-            color: '#FFFFFF',
-            border: 'none',
-            padding: '8px 12px',
-            borderRadius: '6px',
-            cursor: 'pointer',
-          }}
-        >
-          <Send size={14} />
-        </button>
-      </div>
-    </div>
+          <button
+            type="button"
+            onClick={() => sendText(input)}
+            disabled={loading || !input.trim()}
+            aria-label="Send message"
+            className="rounded-xl bg-indigo-600 px-3.5 py-2 text-white transition hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Send size={14} />
+          </button>
+        </div>
+      </aside>
+    </>
   );
 };
 

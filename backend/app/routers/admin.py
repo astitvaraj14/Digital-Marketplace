@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.core.security import RoleChecker
 from app.db.mongodb import get_database
 from app.models.schemas import OrderResponse, UserResponse
+from app.routers.cart_orders import _serialize_order
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
@@ -49,10 +50,18 @@ async def get_platform_stats(
     orders_count = await db["orders"].count_documents({})
     reviews_count = await db["reviews"].count_documents({})
 
-    orders_cursor = db["orders"].find({}, {"total_amount": 1})
+    orders_cursor = db["orders"].find({}, {"total_amount": 1, "totalAmount": 1})
     orders = await orders_cursor.to_list(length=5000)
     gross_revenue = round(
-        sum(float(order.get("total_amount", 0.0)) for order in orders), 2
+        sum(
+            float(
+                order.get("total_amount")
+                if order.get("total_amount") is not None
+                else order.get("totalAmount", 0.0)
+            )
+            for order in orders
+        ),
+        2,
     )
 
     return {
@@ -96,7 +105,42 @@ async def update_order_status(
         },
     )
     updated = await db["orders"].find_one({"_id": order["_id"]})
-    serialized = dict(updated)
-    serialized["_id"] = str(serialized["_id"])
-    serialized["user_id"] = str(serialized.get("user_id", ""))
-    return OrderResponse.model_validate(serialized)
+    return OrderResponse.model_validate(_serialize_order(updated))
+
+
+@router.delete("/users/{user_id}")
+async def delete_user(
+    user_id: str,
+    current_admin: dict = Depends(require_admin),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    if str(current_admin.get("id")) == str(user_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete your own admin account",
+        )
+
+    target = await db["users"].find_one(_id_filter(user_id))
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    if str(target.get("role", "")).lower() == "admin":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Admin accounts cannot be deleted",
+        )
+
+    target_id_str = str(target["_id"])
+    await db["users"].delete_one({"_id": target["_id"]})
+    await db["carts"].delete_many({"user_id": target_id_str})
+    if str(target.get("role", "")).lower() == "seller":
+        await db["products"].delete_many({"seller_id": target_id_str})
+
+    return {
+        "status": "deleted",
+        "deleted_user_id": target_id_str,
+        "role": target.get("role", "customer"),
+    }

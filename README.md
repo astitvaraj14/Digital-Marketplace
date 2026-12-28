@@ -1,162 +1,69 @@
-# Digital Marketplace
+# SmartCart AI — Intelligent Digital Marketplace
 
-A full-stack, role-based digital marketplace built on the **MERN** stack (MongoDB, Express, React, Node.js). Buyers can browse and purchase products, sellers can list and manage their own products, and admins oversee sellers, categories, and users.
-
----
-
-## Tech Stack
-
-**Backend**
-- Node.js + Express
-- MongoDB + Mongoose
-- JSON Web Tokens (`jsonwebtoken`) for authentication
-- `bcryptjs` for password hashing
-- `dotenv` for environment configuration
-- `nodemon` for local development
-
-**Frontend**
-- React 19 (Vite)
-- React Router DOM for client-side routing
-- Axios for API requests
-- Plain CSS (`App.css`, `index.css`)
+SmartCart AI is a full-stack, role-based e-commerce and analytics platform built with **React + Vite + Tailwind CSS**, **Python FastAPI + MongoDB**, **Pandas & PySpark ETL pipelines**, **Scikit-Learn Machine Learning**, **Google Gemini Generative AI**, and **Docker + AWS Cloud integrations**.
 
 ---
 
-## Architecture
-
-The project is a **decoupled client–server application**: the React frontend and the Express backend run as two separate processes and communicate over HTTP (JSON REST API). The frontend never talks to MongoDB directly — everything goes through the backend's API.
+## Architecture Overview
 
 ```
-┌────────────────────┐        REST API (JSON)        ┌─────────────────────┐        ┌────────────────┐
-│   React Frontend    │  ───────────────────────────▶ │   Express Backend    │ ─────▶ │    MongoDB      │
-│  (Vite dev server)  │ ◀─────────────────────────────│   (Node.js server)   │ ◀───── │  (Mongoose ODM) │
-└────────────────────┘        JWT in headers          └─────────────────────┘        └────────────────┘
-     localhost:5174                                        localhost:5001
+React 19 + Vite (Nginx / Port 5174)
+        │  REST JSON + JWT Bearer Auth
+        ▼
+Python FastAPI Backend (Uvicorn / Port 8000)
+  ├── Core Marketplace APIs (/api/v1/auth, products, cart, orders, reviews, support, admin)
+  ├── Data Engineering & BI (/api/v1/etl-bi) ──▶ Pandas Cleaning, Validation, PySpark Batch, AWS S3
+  ├── Machine Learning (/api/v1/ml, /api/ml) ──▶ Hybrid Recommender, Sales Forecaster, RFM K-Means
+  └── Generative AI (/api/v1/ai, /api/ai)    ──▶ Gemini 2.5 Flash + MongoDB RAG + SHA-256 Cache
+        │
+        ▼
+MongoDB Atlas / Local MongoDB (users, products, carts, orders, reviews, support_tickets, ai_cache)
 ```
-
-**Role-based flow**
-- **Buyer** — registers/logs in, browses the marketplace, views product details, manages cart, places orders.
-- **Seller** — same auth flow, but requires **admin approval** before they can create/update/delete products; manages their own products and orders via a seller dashboard.
-- **Admin** — manages sellers (approve/reject), categories, and users through an admin dashboard.
-
-Access control on the backend is handled by two middlewares (`protect`, `authorize`) applied per-route, so each route explicitly declares who can call it (any authenticated user, only sellers, or only admins).
 
 ---
 
-## Project Structure
+## Key Modules & Capabilities
 
-```
-Digital-Marketplace/
-├── backend/
-│   ├── controllers/         # Request handlers (business logic)
-│   │   ├── adminController.js
-│   │   ├── authController.js
-│   │   ├── cartController.js
-│   │   ├── categoryController.js
-│   │   ├── notificationController.js
-│   │   ├── orderController.js
-│   │   ├── productController.js
-│   │   └── sellerController.js
-│   ├── middleware/
-│   │   ├── auth.js          # protect (JWT check) + authorize (role check)
-│   │   └── errorHandler.js  # centralized error handler
-│   ├── models/               # Mongoose schemas
-│   │   ├── Cart.js
-│   │   ├── Category.js
-│   │   ├── Notification.js
-│   │   ├── Order.js
-│   │   ├── Product.js
-│   │   └── User.js
-│   ├── routes/                # Express routers, mounted in server.js
-│   │   ├── adminRoutes.js
-│   │   ├── authRoutes.js
-│   │   ├── cartRoutes.js
-│   │   ├── categoryRoutes.js
-│   │   ├── notificationRoutes.js
-│   │   ├── orderRoutes.js
-│   │   ├── productRoutes.js
-│   │   └── sellerRoutes.js
-│   ├── server.js             # App entry point (Express app + route mounting)
-│   ├── package.json
-│   └── .env.example
-│
-└── frontend/
-    ├── public/
-    ├── src/
-    │   ├── assets/
-    │   ├── components/
-    │   │   ├── Navbar.jsx
-    │   │   ├── ProductCard.jsx
-    │   │   ├── PrivateRoute.jsx
-    │   │   └── ProtectedRoute.jsx
-    │   ├── context/
-    │   │   └── AuthContext.jsx   # holds logged-in user + JWT, exposes login/logout
-    │   ├── pages/
-    │   │   ├── Login.jsx
-    │   │   ├── Register.jsx
-    │   │   ├── Marketplace.jsx
-    │   │   ├── ProductDetail.jsx
-    │   │   ├── Cart.jsx
-    │   │   ├── Orders.jsx
-    │   │   ├── admin/
-    │   │   │   ├── AdminDashboard.jsx
-    │   │   │   ├── AdminSellers.jsx
-    │   │   │   ├── AdminCategories.jsx
-    │   │   │   └── AdminUsers.jsx
-    │   │   └── seller/
-    │   │       ├── SellerDashboard.jsx
-    │   │       ├── SellerProducts.jsx
-    │   │       └── SellerOrders.jsx
-    │   ├── App.jsx
-    │   └── main.jsx
-    ├── vite.config.js
-    └── package.json
-```
-
-> **Note:** Several files above (controllers, models, routes, and most page/component files) are scaffolded but still empty or partially implemented — they're the next things to fill in as features are built out.
+- **Customer Experience:** 50-product multi-category catalog with automatic web image detection, category/price/sort filters, side-by-side product comparison, cart & checkout, order tracking, ratings/reviews, Help & Support ticketing tied to order history, and an inline Gemini RAG Shopping Assistant.
+- **Seller Hub:** Seller Dashboard with **Recent Customer Orders**, inline order fulfillment status updates (`Confirmed` → `Shipped` → `Delivered`), **0–100% Performance Scorecard**, customer issue resolution, product CRUD with automatic web product image detection & AI copywriter, inventory management, and ML forecasts.
+- **Admin Dashboard:** User & seller moderation (approve/delete accounts), platform health **0–100% Scorecard**, global order management, support ticket resolution, Executive AI BI Report, CSV/Excel ETL Upload, and ML customer segmentation.
+- **Data Engineering & ML:** Pandas validation/ETL (`backend/etl/pandas_etl.py`), PySpark batch aggregation (`backend/etl/spark_batch_etl.py`), S3 report exporter (`backend/etl/report_exporter.py`), Hybrid TF-IDF + Co-Purchase Recommender, Linear/RF Sales Forecaster, and K-Means RFM Customer Segmentation (`backend/ml_artifacts/*.joblib`).
 
 ---
 
-## Prerequisites
+## Project Documentation (`docs/`)
 
-- Node.js (v18+ recommended)
-- npm
-- MongoDB running locally (or an Atlas connection string)
+- [SRS & System Architecture + DB Schema / ERD](docs/SRS_AND_ARCHITECTURE.md)
+- [Data Engineering, Data Dictionary & EDA](docs/DATA_ENGINEERING_AND_EDA.md)
+- [Generative AI Prompts & Responsible AI](docs/GENAI_PROMPTS_AND_RESPONSIBLE_AI.md)
+- [Testing Report, AWS Runbook & Live Demo Script](docs/TESTING_AND_AWS_RUNBOOK.md)
+- [Final Project Report](docs/FINAL_PROJECT_REPORT.md)
+- Module docs: [backend/GENAI_README.md](backend/GENAI_README.md) · [backend/ml/README.md](backend/ml/README.md)
 
 ---
 
-## Getting Started
+## Quick Start (Local Development)
 
-Clone the repo, then set up the backend and frontend **separately**, in two terminal windows.
-
-### 1. Backend setup
+### 1. Backend (FastAPI + MongoDB)
 
 ```bash
 cd backend
-npm install
+cp .env.example .env   # Configure MONGODB_URL, SECRET_KEY, and optional GEMINI_API_KEY
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# Seed 50 real products + demo accounts (admin, seller, customer)
+python scripts/seed_demo_data.py
+
+# Start API server
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Create a `.env` file in `backend/` (copy from `.env.example`) and fill in your own values:
+- Swagger API Docs: `http://localhost:8000/docs`
+- Health Check: `http://localhost:8000/health`
 
-```env
-PORT=5001
-MONGO_URI=mongodb://127.0.0.1:27017/digital_marketplace
-JWT_SECRET=your_secret_key
-JWT_EXPIRES_IN=7d
-CLIENT_URL=http://localhost:5174
-```
-
-Start the backend server:
-
-```bash
-npm run dev
-```
-
-By default the API runs at **http://localhost:5001**.
-
-### 2. Frontend setup
-
-Open a second terminal:
+### 2. Frontend (React + Vite)
 
 ```bash
 cd frontend
@@ -164,41 +71,39 @@ npm install
 npm run dev
 ```
 
-The frontend (Vite dev server) runs at **http://localhost:5174** and talks to the backend via `axios`, using the base URL configured in the frontend (should match the backend's `PORT`).
+- Application URL: `http://localhost:5174`
 
-### 3. Open the app
+### 3. PySpark Batch ETL (Requires Java 17)
 
-Visit `http://localhost:5174` in your browser. Register a buyer or seller account; seller accounts will need to be approved from the admin side before they can list products.
-
----
-
-## Available Scripts
-
-**Backend** (`backend/package.json`)
-| Script | Description |
-|---|---|
-| `npm run dev` | Starts the server with `nodemon` (auto-restart on changes) |
-| `npm start` | Starts the server with plain `node` |
-
-**Frontend** (`frontend/package.json`)
-| Script | Description |
-|---|---|
-| `npm run dev` | Starts the Vite dev server |
-| `npm run build` | Builds the production bundle |
-| `npm run preview` | Previews the production build locally |
-| `npm run lint` | Runs `oxlint` |
+```bash
+cd backend
+export JAVA_HOME=$(/usr/libexec/java_home -v 17)
+.venv/bin/python -m etl.seed_orders_and_run_spark
+```
 
 ---
 
-## Environment Variables
+## Automated Verification
+
+```bash
+# Backend unit & integration tests (25 tests)
+cd backend
+SECRET_KEY=test MONGODB_URL=mongodb://localhost:27017 PYTHONPATH=..:. .venv/bin/pytest tests/ app/tests/ etl/test_validator.py etl/test_pandas_etl.py
+
+# Frontend production build
+cd frontend
+npm run build
+```
+
+---
+
+## Environment Variables (`backend/.env`)
 
 | Variable | Description |
 |---|---|
-| `PORT` | Port the Express server listens on |
-| `MONGO_URI` | MongoDB connection string |
-| `JWT_SECRET` | Secret used to sign JWTs |
-| `JWT_EXPIRES_IN` | JWT expiry duration (e.g. `7d`) |
-| `CLIENT_URL` | Frontend origin, used for CORS configuration |
-
----
-
+| `MONGODB_URL` | MongoDB connection URI (`mongodb://localhost:27017` or Atlas SRV URI) |
+| `DATABASE_NAME` | Target database name (default `smartcart_db`) |
+| `SECRET_KEY` | JWT signing secret key |
+| `GEMINI_API_KEY` | Google AI Studio API key for Gemini features (optional for core CRUD) |
+| `GEMINI_MODEL` | Gemini model name (default `gemini-2.5-flash`) |
+| `AWS_S3_BUCKET` | Optional S3 bucket name for exporting BI reports |

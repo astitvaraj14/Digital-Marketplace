@@ -1,24 +1,27 @@
 import React, { useEffect, useState } from "react";
+import { Store, Trash2 } from "lucide-react";
 import api from "../../api/axios";
 
 const AdminSellers = () => {
   const [sellers, setSellers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const loadSellers = async () => {
     try {
       setLoading(true);
       setError("");
-
-      const res = await api.get("/admin/users", {
-        params: { role: "seller" },
-      });
-
-      setSellers(res.data.users || []);
+      const res = await api.get("/admin/users");
+      const list = Array.isArray(res.data)
+        ? res.data
+        : res.data?.users || [];
+      setSellers(list.filter((u) => u.role === "seller"));
     } catch (err) {
       setError(
-        err.response?.data?.message || "Failed to load sellers"
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Failed to load sellers"
       );
     } finally {
       setLoading(false);
@@ -29,199 +32,82 @@ const AdminSellers = () => {
     loadSellers();
   }, []);
 
-  const approveSeller = async (id) => {
+  const handleDeleteSeller = async (seller) => {
+    const uid = seller._id || seller.id;
+    if (!uid) return;
+    if (
+      !window.confirm(
+        `Delete seller "${seller.name}" (${seller.email}) and remove their listed products?`
+      )
+    ) {
+      return;
+    }
+
+    setMessage("");
+    setError("");
     try {
-      await api.patch(`/admin/sellers/${id}/approve`);
-      await loadSellers();
+      await api.delete(`/admin/users/${uid}`);
+      setMessage(`Deleted seller "${seller.name}".`);
+      loadSellers();
     } catch (err) {
-      alert(
-        err.response?.data?.message ||
-          "Failed to approve seller"
+      setError(
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Failed to delete seller"
       );
     }
   };
-
-  const rejectSeller = async (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to reject this seller?"
-    );
-
-    if (!confirmed) return;
-
-    try {
-      await api.delete(`/admin/sellers/${id}/reject`);
-      await loadSellers();
-    } catch (err) {
-      alert(
-        err.response?.data?.message ||
-          "Failed to reject seller"
-      );
-    }
-  };
-
-  const toggleBlock = async (seller) => {
-    try {
-      if (seller.isBlocked) {
-        await api.patch(
-          `/admin/users/${seller._id}/unblock`
-        );
-      } else {
-        await api.patch(
-          `/admin/users/${seller._id}/block`
-        );
-      }
-
-      await loadSellers();
-    } catch (err) {
-      alert(
-        err.response?.data?.message ||
-          "Failed to update seller status"
-      );
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="max-w-5xl mx-auto p-6">
-        <h1 className="text-2xl font-bold text-slate-800 mb-6">
-          Seller Management
-        </h1>
-
-        <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-          <p className="text-slate-500">
-            Loading sellers...
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="max-w-5xl mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">
-          Seller Management
-        </h1>
-
-        <p className="text-slate-500 mt-1">
-          Manage seller registrations and seller accounts.
-        </p>
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6 flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-900 text-amber-400">
+          <Store size={20} />
+        </span>
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900">Registered Sellers</h1>
+          <p className="text-sm text-slate-500">Active marketplace vendor accounts</p>
+        </div>
       </div>
 
+      {message && (
+        <p className="mb-4 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700">
+          {message}
+        </p>
+      )}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-5">
-          <p className="text-red-600">{error}</p>
-        </div>
+        <p className="mb-4 rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700">
+          {error}
+        </p>
       )}
 
-      {!error && sellers.length === 0 && (
-        <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-          <h2 className="text-lg font-semibold text-slate-700">
-            No Sellers Found
-          </h2>
-
-          <p className="text-slate-500 mt-2">
-            There are currently no registered sellers.
-          </p>
+      {loading ? (
+        <p className="text-sm text-slate-500">Loading sellers...</p>
+      ) : sellers.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          No sellers registered yet.
         </div>
-      )}
-
-      {!error && sellers.length > 0 && (
-        <div className="bg-white rounded-lg shadow-sm divide-y">
+      ) : (
+        <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-sm">
           {sellers.map((seller) => (
             <div
-              key={seller._id}
-              className="p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+              key={seller._id || seller.id || seller.email}
+              className="flex flex-wrap items-center justify-between gap-4 p-4"
             >
               <div>
-                <h2 className="font-semibold text-lg text-slate-800">
-                  {seller.name}
-                </h2>
-
-                <p className="text-sm text-slate-500 mt-1">
-                  {seller.email}
-                </p>
-
-                {seller.phone && (
-                  <p className="text-sm text-slate-500 mt-1">
-                    Phone: {seller.phone}
-                  </p>
-                )}
-
-                {seller.storeName && (
-                  <p className="text-sm text-slate-600 mt-2">
-                    Store:{" "}
-                    <span className="font-medium">
-                      {seller.storeName}
-                    </span>
-                  </p>
-                )}
-
-                {seller.storeDescription && (
-                  <p className="text-sm text-slate-400 mt-1">
-                    {seller.storeDescription}
-                  </p>
-                )}
+                <h2 className="text-sm font-bold text-slate-900">{seller.name}</h2>
+                <p className="text-xs text-slate-500">{seller.email}</p>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`text-xs font-semibold px-3 py-1 rounded-full ${
-                    seller.isApproved
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-amber-100 text-amber-700"
-                  }`}
-                >
-                  {seller.isApproved
-                    ? "Approved"
-                    : "Pending"}
+              <div className="flex items-center gap-2.5">
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+                  Active Seller
                 </span>
-
-                <span
-                  className={`text-xs font-semibold px-3 py-1 rounded-full ${
-                    seller.isBlocked
-                      ? "bg-red-100 text-red-700"
-                      : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {seller.isBlocked
-                    ? "Blocked"
-                    : "Active"}
-                </span>
-
-                {!seller.isApproved && (
-                  <>
-                    <button
-                      onClick={() =>
-                        approveSeller(seller._id)
-                      }
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-1.5 rounded"
-                    >
-                      Approve
-                    </button>
-
-                    <button
-                      onClick={() =>
-                        rejectSeller(seller._id)
-                      }
-                      className="bg-red-600 hover:bg-red-700 text-white text-sm px-3 py-1.5 rounded"
-                    >
-                      Reject
-                    </button>
-                  </>
-                )}
-
                 <button
-                  onClick={() => toggleBlock(seller)}
-                  className={`text-sm px-3 py-1.5 rounded text-white ${
-                    seller.isBlocked
-                      ? "bg-emerald-600 hover:bg-emerald-700"
-                      : "bg-slate-700 hover:bg-slate-800"
-                  }`}
+                  type="button"
+                  onClick={() => handleDeleteSeller(seller)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                 >
-                  {seller.isBlocked
-                    ? "Unblock"
-                    : "Block"}
+                  <Trash2 size={12} /> Delete
                 </button>
               </div>
             </div>

@@ -3,12 +3,18 @@ from typing import Any, List
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pydantic import BaseModel
 
-from app.core.security import get_current_user
+from app.core.security import RoleChecker, get_current_user
 from app.db.mongodb import get_database
 from app.models.schemas import OrderCreateSchema, OrderResponse, UpdateCartSchema
 
 router = APIRouter(tags=["Cart & Orders"])
+require_seller_or_admin = RoleChecker(["seller", "admin"])
+
+
+class SellerOrderStatusUpdate(BaseModel):
+    status: str
 
 
 def _id_filter(raw_id: str) -> dict:
@@ -20,7 +26,32 @@ def _id_filter(raw_id: str) -> dict:
 def _serialize_order(doc: dict) -> dict:
     serialized = dict(doc)
     serialized["_id"] = str(serialized["_id"])
-    serialized["user_id"] = str(serialized.get("user_id", ""))
+    serialized["user_id"] = str(
+        serialized.get("user_id") or serialized.get("customer") or ""
+    )
+    raw_total = serialized.get("total_amount")
+    if raw_total is None:
+        raw_total = serialized.get("totalAmount", 0.0)
+    serialized["total_amount"] = float(raw_total or 0.0)
+    serialized["shipping_address"] = (
+        serialized.get("shipping_address")
+        or serialized.get("shippingAddress")
+        or "N/A"
+    )
+    serialized["payment_method"] = serialized.get("payment_method") or "Online"
+    serialized["status"] = str(serialized.get("status") or "Confirmed").title()
+
+    normalized_items = []
+    for item in serialized.get("items") or []:
+        normalized_items.append(
+            {
+                "product_id": str(item.get("product_id") or item.get("product") or ""),
+                "title": item.get("title") or item.get("name") or "Product",
+                "price": float(item.get("price") or 0.0),
+                "quantity": int(item.get("quantity") or 1),
+            }
+        )
+    serialized["items"] = normalized_items
     return serialized
 
 
@@ -134,6 +165,7 @@ async def create_order(
         )
 
     order_items: List[dict[str, Any]] = []
+    seller_ids: List[str] = []
     total_amount = 0.0
 
     for item in cart_items:
@@ -154,6 +186,9 @@ async def create_order(
 
         price = float(product.get("price", 0.0))
         total_amount += price * qty
+        sid = str(product.get("seller_id") or "").strip()
+        if sid and sid not in seller_ids:
+            seller_ids.append(sid)
         order_items.append(
             {
                 "product_id": str(product["_id"]),
@@ -171,6 +206,7 @@ async def create_order(
 
     order_doc = {
         "user_id": user_id,
+        "seller_ids": seller_ids,
         "items": order_items,
         "total_amount": round(total_amount, 2),
         "shipping_address": payload.shipping_address.strip(),
@@ -190,12 +226,88 @@ async def create_order(
     return OrderResponse.model_validate(_serialize_order(order_doc))
 
 
+async def _seller_order_query(db: AsyncIOMotorDatabase, uid: str) -> dict:
+    seller_ids = [uid]
+    demo_seller = await db["users"].find_one(
+        {"email": "seller@smartcart.demo"}, {"_id": 1}
+    )
+    if demo_seller and str(demo_seller["_id"]) not in seller_ids:
+        seller_ids.append(str(demo_seller["_id"]))
+
+    seller_prods = await db["products"].find(
+        {"seller_id": {"$in": seller_ids}}, {"_id": 1}
+    ).to_list(length=500)
+    seller_pids = [str(p["_id"]) for p in seller_prods]
+    seller_oids = [p["_id"] for p in seller_prods]
+
+    clauses: List[dict[str, Any]] = [
+        {"user_id": uid},
+        {"seller_ids": {"$in": seller_ids}},
+    ]
+    if seller_pids:
+        clauses.append({"items.product_id": {"$in": seller_pids}})
+    if seller_oids:
+        clauses.append({"items.product": {"$in": seller_oids}})
+    return {"$or": clauses}
+
+
 @router.get("/orders", response_model=List[OrderResponse])
 async def list_orders(
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
-    query = {} if current_user.get("role") == "admin" else {"user_id": str(current_user["id"])}
+    role = current_user.get("role")
+    if role == "admin":
+        query = {}
+    elif role == "seller":
+        query = await _seller_order_query(db, str(current_user["id"]))
+    else:
+        query = {"user_id": str(current_user["id"])}
+
     cursor = db["orders"].find(query).sort("createdAt", -1)
     docs = await cursor.to_list(length=200)
     return [OrderResponse.model_validate(_serialize_order(doc)) for doc in docs]
+
+
+@router.patch("/orders/{order_id}/status", response_model=OrderResponse)
+async def update_seller_order_status(
+    order_id: str,
+    payload: SellerOrderStatusUpdate,
+    current_user: dict = Depends(require_seller_or_admin),
+    db: AsyncIOMotorDatabase = Depends(get_database),
+):
+    allowed_statuses = {"Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"}
+    normalized_status = payload.status.strip().title()
+    if normalized_status not in allowed_statuses:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid status. Allowed: {sorted(allowed_statuses)}",
+        )
+
+    order = await db["orders"].find_one(_id_filter(order_id))
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Order not found",
+        )
+
+    if current_user.get("role") == "seller":
+        seller_filter = await _seller_order_query(db, str(current_user["id"]))
+        match = await db["orders"].find_one({"$and": [_id_filter(order_id), seller_filter]})
+        if not match:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not authorized to update this order",
+            )
+
+    await db["orders"].update_one(
+        {"_id": order["_id"]},
+        {
+            "$set": {
+                "status": normalized_status,
+                "updatedAt": datetime.now(timezone.utc),
+            }
+        },
+    )
+    updated = await db["orders"].find_one({"_id": order["_id"]})
+    return OrderResponse.model_validate(_serialize_order(updated))
