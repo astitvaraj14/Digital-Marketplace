@@ -10,7 +10,7 @@ const API_BASE_URL =
   configuredBase && !(isRenderHost && configuredBase.trim() === '/api')
     ? configuredBase.trim()
     : isRenderHost
-    ? 'https://digital-marketplace-xmty.onrender.com/api/v1'
+    ? 'https://digital-marketplace-updated29.onrender.com/api/v1'
     : '/api';
 
 const api = axios.create({
