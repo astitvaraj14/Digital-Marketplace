@@ -1,8 +1,17 @@
 
 import axios from 'axios';
 
+const isRenderHost =
+  typeof window !== 'undefined' &&
+  window.location.hostname.endsWith('onrender.com');
+
+const configuredBase = import.meta.env.VITE_API_BASE_URL;
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || '/api';
+  configuredBase && !(isRenderHost && configuredBase.trim() === '/api')
+    ? configuredBase.trim()
+    : isRenderHost
+    ? 'https://digital-marketplace-xmty.onrender.com/api/v1'
+    : '/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
