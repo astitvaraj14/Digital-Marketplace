@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import joblib
@@ -285,4 +286,16 @@ def segment_customer(
             "Standard Customer"
         )
     }
+
+
+@router.get("/metrics")
+def get_model_metrics():
+    metrics_path = ARTIFACT_DIR / "model_metrics.json"
+    if not metrics_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="model_metrics.json not found",
+        )
+    with open(metrics_path, encoding="utf-8") as fh:
+        return json.load(fh)
 

@@ -143,3 +143,37 @@ class ReviewResponse(BaseModel):
     createdAt: Optional[datetime] = None
 
     model_config = ConfigDict(populate_by_name=True, arbitrary_types_allowed=True)
+
+
+# Support Ticket Schemas
+class SupportTicketCreate(BaseModel):
+    order_id: str = Field(..., min_length=1)
+    product_id: str = Field(..., min_length=1)
+    issue_type: str = Field(..., min_length=2, max_length=100)
+    subject: str = Field(..., min_length=3, max_length=150)
+    description: str = Field(..., min_length=5, max_length=2000)
+
+
+class SupportTicketStatusUpdate(BaseModel):
+    status: str
+    admin_note: Optional[str] = Field(default=None, max_length=1000)
+
+
+class SupportTicketResponse(BaseModel):
+    id: PyObjectId = Field(alias="_id")
+    user_id: str
+    user_name: str
+    user_email: str
+    order_id: str
+    product_id: str
+    product_title: str
+    seller_id: Optional[str] = None
+    issue_type: str
+    subject: str
+    description: str
+    status: str
+    admin_note: Optional[str] = None
+    createdAt: Optional[datetime] = None
+    updatedAt: Optional[datetime] = None
+
+    model_config = ConfigDict(populate_by_name=True, arbitrary_types_allowed=True)

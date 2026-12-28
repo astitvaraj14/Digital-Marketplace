@@ -69,9 +69,11 @@ class PandasETL:
         products = []
 
         for record in records:
+            clean_title = str(record["title"]).strip()
             products.append({
                 "sku": str(record["sku"]).strip(),
-                "name": str(record["title"]).strip(),
+                "title": clean_title,
+                "name": clean_title,
                 "category": str(record["category"]).strip(),
                 "price": float(record["price"]),
                 "stock": int(record["stock_quantity"]),

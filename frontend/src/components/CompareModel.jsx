@@ -1,6 +1,6 @@
-
-import React from 'react';
-import { X } from 'lucide-react';
+import React from "react";
+import { X, Star } from "lucide-react";
+import { resolveFallbackImage, resolveProductImage } from "../utils/productImage";
 
 const CompareModal = ({ products = [], onClose }) => {
   if (!products || products.length === 0) {
@@ -8,156 +8,105 @@ const CompareModal = ({ products = [], onClose }) => {
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.75)',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        zIndex: 1000
-      }}
-    >
-      <div
-        style={{
-          backgroundColor: '#FFFFFF',
-          width: '90%',
-          maxWidth: '1000px',
-          maxHeight: '85vh',
-          borderRadius: '8px',
-          padding: '24px',
-          overflowY: 'auto'
-        }}
-      >
-        {/* Header */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '20px'
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: '18px' }}>
-            Product Comparison
-          </h2>
-
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm">
+      <div className="max-h-[85vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="mb-5 flex items-center justify-between border-b border-slate-200 pb-4">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900">Product Comparison</h2>
+            <p className="text-xs text-slate-500">Comparing {products.length} selected items side by side</p>
+          </div>
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer'
-            }}
+            aria-label="Close comparison"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* Comparison Table */}
-        <table
-          style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            textAlign: 'left'
-          }}
-        >
-          <thead>
-            <tr>
-              <th
-                style={{
-                  padding: '12px',
-                  borderBottom: '2px solid #E2E8F0',
-                  width: '20%'
-                }}
-              >
-                Feature
-              </th>
-
-              {products.map((p) => (
-                <th
-                  key={p.id}
-                  style={{
-                    padding: '12px',
-                    borderBottom: '2px solid #E2E8F0',
-                    width: `${80 / products.length}%`
-                  }}
-                >
-                  {p.title}
-                </th>
-              ))}
-            </tr>
-          </thead>
-
-          <tbody>
-            {/* Price */}
-            <tr>
-              <td style={cellLabelStyle}>Price</td>
-
-              {products.map((p) => (
-                <td key={p.id} style={cellStyle}>
-                  ${Number(p.price ?? 0).toFixed(2)}
-                </td>
-              ))}
-            </tr>
-
-            {/* Rating */}
-            <tr>
-              <td style={cellLabelStyle}>Rating</td>
-
-              {products.map((p) => (
-                <td key={p.id} style={cellStyle}>
-                  {p.rating} / 5.0
-                </td>
-              ))}
-            </tr>
-
-            {/* Category */}
-            <tr>
-              <td style={cellLabelStyle}>Category</td>
-
-              {products.map((p) => (
-                <td key={p.id} style={cellStyle}>
-                  {p.category}
-                </td>
-              ))}
-            </tr>
-
-            {/* AI Verdict */}
-            <tr>
-              <td style={cellLabelStyle}>AI Verdict</td>
-
-              {products.map((p) => (
-                <td
-                  key={p.id}
-                  style={{
-                    ...cellStyle,
-                    fontSize: '11px',
-                    color: '#475569'
-                  }}
-                >
-                  {p.ai_summary ||
-                    'Best value choice for standard daily usage.'}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr>
+                <th className="w-36 border-b-2 border-slate-200 py-3 font-semibold text-slate-500">Feature</th>
+                {products.map((p) => (
+                  <th key={p._id || p.id} className="border-b-2 border-slate-200 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={resolveProductImage(p)}
+                        alt={p.title || p.name}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = resolveFallbackImage(p);
+                        }}
+                        className="h-10 w-10 rounded-lg bg-slate-100 object-cover"
+                      />
+                      <span className="line-clamp-2 font-bold text-slate-900">{p.title || p.name}</span>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="border-b border-slate-100 py-3 font-semibold text-slate-600">Price</td>
+                {products.map((p) => (
+                  <td key={p._id || p.id} className="border-b border-slate-100 py-3 font-extrabold text-indigo-700">
+                    ₹{Number(p.price ?? 0).toLocaleString("en-IN")}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="border-b border-slate-100 py-3 font-semibold text-slate-600">Rating</td>
+                {products.map((p) => (
+                  <td key={p._id || p.id} className="border-b border-slate-100 py-3">
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {Number(p.rating || 0).toFixed(1)} / 5.0
+                    </span>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="border-b border-slate-100 py-3 font-semibold text-slate-600">Category</td>
+                {products.map((p) => (
+                  <td key={p._id || p.id} className="border-b border-slate-100 py-3 text-slate-700">
+                    {p.category || "General"}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="border-b border-slate-100 py-3 font-semibold text-slate-600">Availability</td>
+                {products.map((p) => {
+                  const stock = Number(p.stock || 0);
+                  return (
+                    <td key={p._id || p.id} className="border-b border-slate-100 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          stock > 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
+                        }`}
+                      >
+                        {stock > 0 ? `${stock} in stock` : "Out of stock"}
+                      </span>
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr>
+                <td className="py-3 font-semibold text-slate-600">Summary</td>
+                {products.map((p) => (
+                  <td key={p._id || p.id} className="py-3 text-xs leading-relaxed text-slate-600">
+                    {p.description || p.ai_summary || "Verified SmartCart marketplace listing."}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
-};
-
-const cellLabelStyle = {
-  padding: '12px',
-  fontWeight: 'bold',
-  borderBottom: '1px solid #F1F5F9'
-};
-
-const cellStyle = {
-  padding: '12px',
-  borderBottom: '1px solid #F1F5F9'
 };
 
 export default CompareModal;

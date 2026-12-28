@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
-import CompareModal from '../components/CompareModal';
+import CompareModal from '../components/CompareModel';
 import RecommendedProducts from '../components/RecommendedProducts';
 
 const Catalog = ({ onAddToCart }) => {

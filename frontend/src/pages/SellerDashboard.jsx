@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 
-import AIDescriptionModal from '../components/AIDescriptionModal';
+import AIDescriptionModal from '../components/AIDescriptionModel';
 import MLAnalyticsSection from '../components/MLAnalyticsSection';
 
 const SellerDashboard = () => {

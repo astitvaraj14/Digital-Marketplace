@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import api from "../../api/axios";
 import AIReportGenerator from "../../components/AIReportGenerator";
+import ETLDashboard from "../../components/ETLDashboard";
+import MLAnalyticsSection from "../../components/MLAnalyticsSection";
+import SupportTicketsPanel from "../../components/SupportTicketsPanel";
+import PerformanceScorecard from "../../components/PerformanceScorecard";
+import { buildPerformanceMetrics } from "../../utils/analyticsMetrics";
 
 const ORDER_STATUSES = ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
 
@@ -8,16 +13,20 @@ const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [tickets, setTickets] = useState([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const loadData = async () => {
     setError("");
     try {
-      const [statsRes, usersRes, ordersRes] = await Promise.all([
+      const [statsRes, usersRes, ordersRes, productsRes, ticketsRes] = await Promise.all([
         api.get("/admin/stats"),
         api.get("/admin/users"),
         api.get("/orders"),
+        api.get("/products").catch(() => ({ data: [] })),
+        api.get("/support").catch(() => ({ data: [] })),
       ]);
 
       setStats(statsRes.data || null);
@@ -31,6 +40,8 @@ const AdminDashboard = () => {
           ? ordersRes.data
           : ordersRes.data?.orders || []
       );
+      setProducts(Array.isArray(productsRes.data) ? productsRes.data : []);
+      setTickets(Array.isArray(ticketsRes.data) ? ticketsRes.data : []);
     } catch (err) {
       setError(
         err.response?.data?.detail ||
@@ -44,6 +55,11 @@ const AdminDashboard = () => {
     loadData();
   }, []);
 
+  const { metrics, categoryBreakdown } = useMemo(
+    () => buildPerformanceMetrics({ products, orders, tickets }),
+    [products, orders, tickets]
+  );
+
   const handleOrderStatusChange = async (orderId, nextStatus) => {
     setMessage("");
     setError("");
@@ -56,6 +72,29 @@ const AdminDashboard = () => {
         err.response?.data?.detail ||
           err.response?.data?.message ||
           "Unable to update order status"
+      );
+    }
+  };
+
+  const handleDeleteUser = async (targetUser) => {
+    const uid = targetUser._id || targetUser.id;
+    if (!uid) return;
+    const confirmed = window.confirm(
+      `Delete ${targetUser.role} "${targetUser.name}" (${targetUser.email})?`
+    );
+    if (!confirmed) return;
+
+    setMessage("");
+    setError("");
+    try {
+      await api.delete(`/admin/users/${uid}`);
+      setMessage(`Deleted ${targetUser.role} "${targetUser.name}".`);
+      loadData();
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Unable to delete user"
       );
     }
   };
@@ -98,7 +137,18 @@ const AdminDashboard = () => {
         </div>
       )}
 
+      <PerformanceScorecard
+        title="Platform Health & Analysis (Out of 100%)"
+        subtitle="Real-time marketplace KPIs across catalog stock, order fulfillment, customer ratings, and support SLA"
+        metrics={metrics}
+        categoryBreakdown={categoryBreakdown}
+      />
+
       <AIReportGenerator />
+
+      <ETLDashboard />
+
+      <MLAnalyticsSection role="admin" />
 
       <section className="space-y-3">
         <h2 className="text-xl font-bold">Orders ({orders.length})</h2>
@@ -140,19 +190,33 @@ const AdminDashboard = () => {
         )}
       </section>
 
+      <SupportTicketsPanel />
+
       <section className="space-y-3">
         <h2 className="text-xl font-bold">Users ({users.length})</h2>
         {users.map((u) => {
           const uid = u._id || u.id || u.email;
+          const isAdmin = String(u.role || "").toLowerCase() === "admin";
           return (
             <div
-              className="product-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm"
+              className="product-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3"
               key={uid}
             >
-              <strong className="text-sm">{u.name}</strong>
-              <p className="text-xs text-slate-600 mt-0.5">
-                {u.email} — <span className="font-semibold">{u.role}</span>
-              </p>
+              <div>
+                <strong className="text-sm">{u.name}</strong>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {u.email} — <span className="font-semibold capitalize">{u.role}</span>
+                </p>
+              </div>
+              {!isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteUser(u)}
+                  className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100"
+                >
+                  Delete {u.role === "seller" ? "Seller" : "Customer"}
+                </button>
+              )}
             </div>
           );
         })}
