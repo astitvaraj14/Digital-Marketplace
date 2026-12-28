@@ -8,11 +8,38 @@ import api from '../api/axios';
 
 const AuthContext = createContext(null);
 
+function readStoredUser() {
+  const savedUser = localStorage.getItem('smartcart_user');
+  if (!savedUser || savedUser === 'undefined' || savedUser === 'null') {
+    localStorage.removeItem('smartcart_user');
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(savedUser);
+    if (parsed && typeof parsed === 'object') {
+      return parsed;
+    }
+  } catch {
+    // Ignore corrupted storage and clear stale session below.
+  }
+  localStorage.removeItem('smartcart_user');
+  localStorage.removeItem('smartcart_token');
+  return null;
+}
+
+function persistAuthSession(data) {
+  const accessToken = data?.access_token;
+  const userData = data?.user;
+  if (typeof accessToken !== 'string' || !accessToken || !userData || typeof userData !== 'object') {
+    throw new Error('Invalid authentication response from server');
+  }
+  localStorage.setItem('smartcart_token', accessToken);
+  localStorage.setItem('smartcart_user', JSON.stringify(userData));
+  return userData;
+}
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('smartcart_user');
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
+  const [user, setUser] = useState(readStoredUser);
 
   const [loading, setLoading] = useState(false);
 
@@ -26,10 +53,7 @@ export const AuthProvider = ({ children }) => {
         password
       });
 
-      const { access_token, user: userData } = response.data;
-
-      localStorage.setItem('smartcart_token', access_token);
-      localStorage.setItem('smartcart_user', JSON.stringify(userData));
+      const userData = persistAuthSession(response.data);
 
       setUser(userData);
 
@@ -41,6 +65,7 @@ export const AuthProvider = ({ children }) => {
         message:
           error.response?.data?.detail ||
           error.response?.data?.message ||
+          error.message ||
           'Authentication failed'
       };
 
@@ -55,10 +80,7 @@ export const AuthProvider = ({ children }) => {
 
     try {
       const response = await api.post('/auth/register', formData);
-      const { access_token, user: userData } = response.data;
-
-      localStorage.setItem('smartcart_token', access_token);
-      localStorage.setItem('smartcart_user', JSON.stringify(userData));
+      const userData = persistAuthSession(response.data);
 
       setUser(userData);
 
