@@ -1,0 +1,51 @@
+name: SmartCart AI CI Pipeline
+
+on:
+  push:
+    branches: [ main, phase-2-integration, cloud-devops ]
+  pull_request:
+    branches: [ main, phase-2-integration, cloud-devops ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Backend Dependencies
+        run: |
+          cd backend
+          python -m pip install --upgrade pip
+          pip install pytest pytest-cov fastapi httpx
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Execute RBAC and API Tests
+        env:
+          SECRET_KEY: ci-test-secret-key
+          MONGODB_URL: mongodb://localhost:27017
+          DATABASE_NAME: smartcart_ci_test
+          PYTHONPATH: "${{ github.workspace }}:${{ github.workspace }}/backend"
+        run: |
+          cd backend
+          if [ -f app/main.py ]; then
+            pytest tests/ app/tests/ etl/ --junitxml=junit/test-results.xml
+          else
+            echo "backend/app/main.py not found; skipping FastAPI tests."
+          fi
+
+      - name: Set up Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install & Validate Frontend Build
+        run: |
+          cd frontend
+          npm ci
+          npm run build

@@ -42,11 +42,11 @@ const Register = () => {
 
       if (data.user.role === "seller") {
         setSuccess(
-          "Seller registered successfully. Waiting for admin approval."
+          "Seller registered successfully. Redirecting to Seller Hub..."
         );
 
         setTimeout(() => {
-          navigate("/seller");
+          navigate("/seller/dashboard");
         }, 1000);
       } else {
         setSuccess("Customer registered successfully.");
@@ -56,10 +56,13 @@ const Register = () => {
         }, 1000);
       }
     } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Registration failed"
-      );
+      const detail = error.response?.data?.detail;
+      const msg = Array.isArray(detail)
+        ? detail.map((d) => d.msg).join(", ")
+        : detail ||
+          error.response?.data?.message ||
+          "Registration failed";
+      setError(msg);
     } finally {
       setLoading(false);
     }

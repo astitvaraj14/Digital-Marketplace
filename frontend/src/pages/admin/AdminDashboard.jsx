@@ -1,26 +1,41 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axios";
+import AIReportGenerator from "../../components/AIReportGenerator";
+
+const ORDER_STATUSES = ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
-  const [sellers, setSellers] = useState([]);
   const [users, setUsers] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const loadData = async () => {
+    setError("");
     try {
-      const [dashboard, pending, allUsers] = await Promise.all([
-        api.get("/admin/dashboard"),
-        api.get("/admin/sellers/pending"),
-        api.get("/admin/users")
+      const [statsRes, usersRes, ordersRes] = await Promise.all([
+        api.get("/admin/stats"),
+        api.get("/admin/users"),
+        api.get("/orders"),
       ]);
 
-      setStats(dashboard.data.statistics);
-      setSellers(pending.data.sellers);
-      setUsers(allUsers.data.users);
-    } catch (error) {
+      setStats(statsRes.data || null);
+      setUsers(
+        Array.isArray(usersRes.data)
+          ? usersRes.data
+          : usersRes.data?.users || []
+      );
+      setOrders(
+        Array.isArray(ordersRes.data)
+          ? ordersRes.data
+          : ordersRes.data?.orders || []
+      );
+    } catch (err) {
       setError(
-        error.response?.data?.message || "Unable to load admin data"
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Unable to load admin data"
       );
     }
   };
@@ -29,103 +44,119 @@ const AdminDashboard = () => {
     loadData();
   }, []);
 
-  const approve = async (id) => {
-    await api.patch(`/admin/sellers/${id}/approve`);
-    loadData();
-  };
-
-  const reject = async (id) => {
-    await api.delete(`/admin/sellers/${id}/reject`);
-    loadData();
-  };
-
-  const toggleBlock = async (user) => {
-    if (user.isBlocked)
-      await api.patch(`/admin/users/${user._id}/unblock`);
-    else
-      await api.patch(`/admin/users/${user._id}/block`);
-
-    loadData();
+  const handleOrderStatusChange = async (orderId, nextStatus) => {
+    setMessage("");
+    setError("");
+    try {
+      await api.patch(`/admin/orders/${orderId}/status`, { status: nextStatus });
+      setMessage(`Order #${orderId} updated to ${nextStatus}.`);
+      loadData();
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Unable to update order status"
+      );
+    }
   };
 
   return (
-    <div className="page-container">
-      <h1>Admin Dashboard</h1>
+    <div className="page-container max-w-7xl mx-auto px-4 py-8 space-y-8">
+      <h1 className="text-2xl font-bold">Admin Dashboard</h1>
 
-      {error && <p className="error">{error}</p>}
+      {message && <p className="success text-emerald-600 font-medium">{message}</p>}
+      {error && <p className="error text-red-500 font-medium">{error}</p>}
 
       {stats && (
-        <div className="dashboard-grid">
-          <div className="dashboard-card">
-            <h3>Users</h3>
-            <p>{stats.totalUsers}</p>
+        <div className="dashboard-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="dashboard-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <h3 className="text-xs uppercase text-slate-500 font-semibold">Users</h3>
+            <p className="text-2xl font-bold text-slate-900 mt-1">{stats.users ?? 0}</p>
           </div>
 
-          <div className="dashboard-card">
-            <h3>Customers</h3>
-            <p>{stats.totalCustomers}</p>
+          <div className="dashboard-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <h3 className="text-xs uppercase text-slate-500 font-semibold">Products</h3>
+            <p className="text-2xl font-bold text-slate-900 mt-1">{stats.products ?? 0}</p>
           </div>
 
-          <div className="dashboard-card">
-            <h3>Sellers</h3>
-            <p>{stats.totalSellers}</p>
+          <div className="dashboard-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <h3 className="text-xs uppercase text-slate-500 font-semibold">Orders</h3>
+            <p className="text-2xl font-bold text-slate-900 mt-1">{stats.orders ?? 0}</p>
           </div>
 
-          <div className="dashboard-card">
-            <h3>Pending</h3>
-            <p>{stats.pendingSellers}</p>
+          <div className="dashboard-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <h3 className="text-xs uppercase text-slate-500 font-semibold">Reviews</h3>
+            <p className="text-2xl font-bold text-slate-900 mt-1">{stats.reviews ?? 0}</p>
           </div>
 
-          <div className="dashboard-card">
-            <h3>Approved</h3>
-            <p>{stats.approvedSellers}</p>
-          </div>
-
-          <div className="dashboard-card">
-            <h3>Blocked</h3>
-            <p>{stats.blockedUsers}</p>
+          <div className="dashboard-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <h3 className="text-xs uppercase text-slate-500 font-semibold">Gross Revenue</h3>
+            <p className="text-2xl font-bold text-indigo-600 mt-1">
+              ₹{Number(stats.gross_revenue ?? 0).toLocaleString("en-IN")}
+            </p>
           </div>
         </div>
       )}
 
-      <h2>Pending Sellers</h2>
+      <AIReportGenerator />
 
-      {sellers.map((seller) => (
-        <div className="product-card" key={seller._id}>
-          <h3>{seller.storeName || seller.name}</h3>
-          <p>{seller.email}</p>
+      <section className="space-y-3">
+        <h2 className="text-xl font-bold">Orders ({orders.length})</h2>
+        {orders.length === 0 ? (
+          <p className="text-slate-500 text-sm">No orders found.</p>
+        ) : (
+          orders.map((order) => {
+            const oid = order._id || order.id;
+            return (
+              <div
+                className="product-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                key={oid}
+              >
+                <div>
+                  <h3 className="font-bold text-sm">Order #{oid}</h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Total: ₹{Number(order.total_amount ?? 0).toLocaleString("en-IN")} — Status:{" "}
+                    <strong>{order.status}</strong>
+                  </p>
+                </div>
 
-          <button onClick={() => approve(seller._id)}>
-            Approve
-          </button>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-semibold text-slate-600">Status:</label>
+                  <select
+                    value={order.status}
+                    onChange={(e) => handleOrderStatusChange(oid, e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                  >
+                    {ORDER_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </section>
 
-          <button onClick={() => reject(seller._id)}>
-            Reject
-          </button>
-        </div>
-      ))}
-
-      <h2>Users</h2>
-
-      {users.map((user) => (
-        <div className="product-card" key={user._id}>
-          <strong>{user.name}</strong>
-
-          <p>
-            {user.email} — {user.role}
-          </p>
-
-          <p>
-            Status: {user.isBlocked ? "Blocked" : "Active"}
-          </p>
-
-          {user.role !== "admin" && (
-            <button onClick={() => toggleBlock(user)}>
-              {user.isBlocked ? "Unblock" : "Block"}
-            </button>
-          )}
-        </div>
-      ))}
+      <section className="space-y-3">
+        <h2 className="text-xl font-bold">Users ({users.length})</h2>
+        {users.map((u) => {
+          const uid = u._id || u.id || u.email;
+          return (
+            <div
+              className="product-card bg-white border border-slate-200 rounded-xl p-4 shadow-sm"
+              key={uid}
+            >
+              <strong className="text-sm">{u.name}</strong>
+              <p className="text-xs text-slate-600 mt-0.5">
+                {u.email} — <span className="font-semibold">{u.role}</span>
+              </p>
+            </div>
+          );
+        })}
+      </section>
     </div>
   );
 };

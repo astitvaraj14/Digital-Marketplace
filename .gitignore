@@ -5,3 +5,12 @@ build/
 .env.local
 .DS_Store
 *.log
+backend/.env
+backend/__pycache__/
+backend/venv/
+.venv/
+__pycache__/
+*.py[cod]
+exports/
+sample_data/
+*.pem

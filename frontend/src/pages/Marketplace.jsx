@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import api from "../api/axios";
 import ProductCard from "../components/ProductCard";
-import { Search, Filter, SlidersHorizontal, RefreshCw, ShoppingBag } from "lucide-react";
+import { Search, SlidersHorizontal, RefreshCw, ShoppingBag } from "lucide-react";
 
 function Marketplace() {
   const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -13,41 +12,28 @@ function Marketplace() {
   const [maxPrice, setMaxPrice] = useState("");
   const [sort, setSort] = useState("newest");
 
-  // Fetch categories for filtering
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const res = await api.get("/categories");
-        if (res.data.success) {
-          setCategories(res.data.data);
-        }
-      } catch (err) {
-        console.error("Error fetching categories:", err);
-      }
-    };
-    fetchCategories();
-  }, []);
-
-  // Fetch products with Marketplace query parameters (PDF Section 9.1)
-  const fetchProducts = async () => {
+  // Fetch products from FastAPI (/api/v1/products -> returns a list)
+  const fetchProducts = async (overrides = {}) => {
     setLoading(true);
     try {
+      const nextSearch = overrides.search !== undefined ? overrides.search : search;
+      const nextCategory = overrides.category !== undefined ? overrides.category : category;
+
       const params = {};
-      if (search) params.search = search;
-      if (category) params.category = category;
-      if (minPrice) params.minPrice = minPrice;
-      if (maxPrice) params.maxPrice = maxPrice;
-      if (sort) params.sort = sort;
+      if (nextSearch && nextSearch.trim()) params.search = nextSearch.trim();
+      if (nextCategory && nextCategory.trim()) params.category = nextCategory.trim();
 
-      const response = await api.get("/products", {
-        params,
-      });
+      const response = await api.get("/products", { params });
+      const rawList = Array.isArray(response.data)
+        ? response.data
+        : Array.isArray(response.data?.data)
+        ? response.data.data
+        : [];
 
-      if (response.data.success) {
-        setProducts(response.data.data);
-      }
+      setProducts(rawList);
     } catch (err) {
       console.error("Error fetching products:", err);
+      setProducts([]);
     } finally {
       setLoading(false);
     }
@@ -55,11 +41,51 @@ function Marketplace() {
 
   useEffect(() => {
     fetchProducts();
-  }, [category, sort]);
+  }, [category]);
+
+  // Derive unique categories from products so category pills work without a /categories endpoint
+  const categories = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const item of products) {
+      const cat = (item.category || "").trim();
+      if (cat && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        list.push({ _id: cat, name: cat });
+      }
+    }
+    return list;
+  }, [products]);
+
+  // Apply price filters & sorting on the client alongside backend search/category filtering
+  const visibleProducts = useMemo(() => {
+    const minVal = minPrice !== "" ? Number(minPrice) : null;
+    const maxVal = maxPrice !== "" ? Number(maxPrice) : null;
+
+    const filtered = products.filter((item) => {
+      const price = Number(item.price ?? 0);
+      if (minVal !== null && !Number.isNaN(minVal) && price < minVal) return false;
+      if (maxVal !== null && !Number.isNaN(maxVal) && price > maxVal) return false;
+      return true;
+    });
+
+    const sorted = [...filtered];
+    if (sort === "price-asc") {
+      sorted.sort((a, b) => Number(a.price ?? 0) - Number(b.price ?? 0));
+    } else if (sort === "price-desc") {
+      sorted.sort((a, b) => Number(b.price ?? 0) - Number(a.price ?? 0));
+    } else if (sort === "rating") {
+      sorted.sort((a, b) => Number(b.rating ?? 0) - Number(a.rating ?? 0));
+    } else {
+      sorted.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    }
+
+    return sorted;
+  }, [products, minPrice, maxPrice, sort]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    fetchProducts();
+    fetchProducts({ search });
   };
 
   const handleResetFilters = () => {
@@ -68,7 +94,7 @@ function Marketplace() {
     setMinPrice("");
     setMaxPrice("");
     setSort("newest");
-    setTimeout(fetchProducts, 50);
+    fetchProducts({ search: "", category: "" });
   };
 
   return (
@@ -166,7 +192,8 @@ function Marketplace() {
                 className="w-24 px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
               <button
-                onClick={fetchProducts}
+                type="button"
+                onClick={() => fetchProducts()}
                 className="px-3 py-1.5 bg-slate-800 text-white text-xs font-semibold rounded-lg hover:bg-slate-700 transition"
               >
                 Apply
@@ -177,6 +204,7 @@ function Marketplace() {
           <div className="flex items-center gap-3">
             {/* Reset button */}
             <button
+              type="button"
               onClick={handleResetFilters}
               className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition"
             >
@@ -213,7 +241,7 @@ function Marketplace() {
               </div>
             ))}
           </div>
-        ) : products.length === 0 ? (
+        ) : visibleProducts.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 max-w-lg mx-auto shadow-sm my-8">
             <ShoppingBag className="w-16 h-16 text-slate-300 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-slate-800">No Products Found</h3>
@@ -221,6 +249,7 @@ function Marketplace() {
               We couldn't find any products matching your search or filters. Try adjusting your filter terms.
             </p>
             <button
+              type="button"
               onClick={handleResetFilters}
               className="mt-6 px-6 py-2.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition"
             >
@@ -229,7 +258,7 @@ function Marketplace() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {products.map((product) => (
+            {visibleProducts.map((product) => (
               <ProductCard key={product._id} product={product} />
             ))}
           </div>
