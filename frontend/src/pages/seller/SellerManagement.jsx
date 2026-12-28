@@ -1,184 +1,84 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios";
 
 const SellerManagement = () => {
   const { user } = useAuth();
-
-  const [seller, setSeller] = useState(null);
-
-  const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-    address: "",
-    storeName: "",
-    storeDescription: ""
-  });
-
+  const [profile, setProfile] = useState(user);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     const loadSellerProfile = async () => {
       try {
-        const response = await api.get("/sellers/profile");
-
-        const sellerData = response.data.seller;
-
-        setSeller(sellerData);
-
-        setFormData({
-          name: sellerData.name || "",
-          phone: sellerData.phone || "",
-          address: sellerData.address || "",
-          storeName: sellerData.storeName || "",
-          storeDescription: sellerData.storeDescription || ""
-        });
-      } catch (error) {
-        setError(
-          error.response?.data?.message ||
-            "Unable to load seller profile"
-        );
+        const response = await api.get("/auth/me");
+        setProfile(response.data);
+      } catch (err) {
+        if (!user) {
+          setError(
+            err.response?.data?.detail ||
+              err.response?.data?.message ||
+              "Unable to load seller profile"
+          );
+        }
       } finally {
         setLoading(false);
       }
     };
 
     loadSellerProfile();
-  }, []);
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value
-    }));
-  };
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-
-    setMessage("");
-    setError("");
-    setSaving(true);
-
-    try {
-      const response = await api.put(
-        "/sellers/profile",
-        formData
-      );
-
-      setSeller(response.data.seller);
-
-      setMessage(
-        "Seller profile updated successfully."
-      );
-    } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Unable to update seller profile"
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
+  }, [user]);
 
   if (loading) {
     return (
-      <div className="seller-container">
-        <p>Loading seller profile...</p>
+      <div className="max-w-3xl mx-auto px-4 py-10">
+        <p className="text-slate-600">Loading seller profile...</p>
       </div>
     );
   }
 
+  const current = profile || user;
+
   return (
-    <div className="seller-container">
-      <h1>Seller Management</h1>
+    <div className="max-w-3xl mx-auto px-4 py-10">
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <h1 className="text-2xl font-bold text-slate-900">Seller Profile</h1>
 
-      {user && (
-        <p>
-          Seller Status:{" "}
-          <strong>
-            {user.isApproved
-              ? "Approved"
-              : "Waiting for Admin Approval"}
-          </strong>
-        </p>
-      )}
+        {error && <p className="text-rose-600 text-sm">{error}</p>}
 
-      {message && (
-        <p className="success">
-          {message}
-        </p>
-      )}
+        {current && (
+          <div className="space-y-2 text-sm text-slate-700">
+            <p>
+              Name: <strong>{current.name}</strong>
+            </p>
+            <p>
+              Email: <strong>{current.email}</strong>
+            </p>
+            <p>
+              Seller Status:{" "}
+              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                Active (Approved)
+              </span>
+            </p>
+          </div>
+        )}
 
-      {error && (
-        <p className="error">
-          {error}
-        </p>
-      )}
-
-      {seller && (
-        <form onSubmit={handleSubmit}>
-          <label>Name</label>
-
-          <input
-            name="name"
-            type="text"
-            value={formData.name}
-            onChange={handleChange}
-            required
-          />
-
-          <label>Phone</label>
-
-          <input
-            name="phone"
-            type="text"
-            value={formData.phone}
-            onChange={handleChange}
-          />
-
-          <label>Address</label>
-
-          <input
-            name="address"
-            type="text"
-            value={formData.address}
-            onChange={handleChange}
-          />
-
-          <label>Store Name</label>
-
-          <input
-            name="storeName"
-            type="text"
-            value={formData.storeName}
-            onChange={handleChange}
-            required
-          />
-
-          <label>Store Description</label>
-
-          <textarea
-            name="storeDescription"
-            value={formData.storeDescription}
-            onChange={handleChange}
-          />
-
-          <button
-            type="submit"
-            disabled={saving}
+        <div className="pt-4 flex flex-wrap gap-3">
+          <Link
+            to="/seller/dashboard"
+            className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
           >
-            {saving
-              ? "Updating..."
-              : "Update Seller Profile"}
-          </button>
-        </form>
-      )}
+            Go to Seller Dashboard
+          </Link>
+          <Link
+            to="/seller/products"
+            className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
+          >
+            Manage Products
+          </Link>
+        </div>
+      </div>
     </div>
   );
 };

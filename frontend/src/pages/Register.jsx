@@ -42,11 +42,11 @@ const Register = () => {
 
       if (data.user.role === "seller") {
         setSuccess(
-          "Seller registered successfully. Waiting for admin approval."
+          "Seller registered successfully. Redirecting to Seller Hub..."
         );
 
         setTimeout(() => {
-          navigate("/seller");
+          navigate("/seller/dashboard");
         }, 1000);
       } else {
         setSuccess("Customer registered successfully.");

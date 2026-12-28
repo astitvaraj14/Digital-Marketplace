@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import api from "../../api/axios";
+import { useAuth } from "../../context/AuthContext";
 import AIDescriptionModal from "../../components/AIDescriptionModel";
 
 const emptyForm = {
@@ -13,6 +14,7 @@ const emptyForm = {
 };
 
 const ProductManagement = () => {
+  const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [formData, setFormData] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
@@ -22,11 +24,15 @@ const ProductManagement = () => {
 
   const loadProducts = async () => {
     try {
-      const response = await api.get("/products/seller/my-products");
+      const response = await api.get("/products");
       const list = Array.isArray(response.data)
         ? response.data
         : response.data?.products || response.data?.data || [];
-      setProducts(list);
+      const uid = String(user?._id || user?.id || "");
+      const mine = uid
+        ? list.filter((p) => String(p.seller_id || p.sellerId || "") === uid)
+        : list;
+      setProducts(mine);
     } catch (err) {
       setError(
         err.response?.data?.detail ||

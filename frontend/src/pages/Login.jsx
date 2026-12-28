@@ -27,7 +27,7 @@ const Login = () => {
 
       const role = result.user?.role;
       if (role === "seller") {
-        navigate("/seller");
+        navigate("/seller/dashboard");
       } else if (role === "admin") {
         navigate("/admin");
       } else {
