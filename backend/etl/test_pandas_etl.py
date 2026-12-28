@@ -2,7 +2,10 @@
 import pandas as pd
 import pytest
 
-from backend.etl.pandas_etl import PandasETL
+try:
+    from etl.pandas_etl import PandasETL
+except ImportError:
+    from backend.etl.pandas_etl import PandasETL
 
 
 def test_read_csv(tmp_path):

@@ -1,7 +1,10 @@
 
 import pandas as pd
 
-from backend.etl.validator import IngestValidator
+try:
+    from etl.validator import IngestValidator
+except ImportError:
+    from backend.etl.validator import IngestValidator
 
 
 def test_ingest_validator():

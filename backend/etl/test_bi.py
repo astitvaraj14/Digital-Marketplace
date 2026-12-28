@@ -3,10 +3,17 @@ import os
 import pytest
 from dotenv import load_dotenv
 
-from backend.etl.bi_aggregator import BIAggregator
-
+try:
+    from etl.bi_aggregator import BIAggregator
+except ImportError:
+    from backend.etl.bi_aggregator import BIAggregator
 
 load_dotenv()
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("MONGO_URI"),
+    reason="Requires live MONGO_URI with seeded demo data",
+)
 
 
 def test_bi_aggregator():

@@ -1,7 +1,17 @@
 
+import os
 from pathlib import Path
+import pytest
 
-from backend.etl.report_exporter import ReportExporter
+try:
+    from etl.report_exporter import ReportExporter
+except ImportError:
+    from backend.etl.report_exporter import ReportExporter
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("MONGO_URI"),
+    reason="Requires live MONGO_URI with seeded order data",
+)
 
 
 def test_report_exports():

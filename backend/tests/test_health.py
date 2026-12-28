@@ -1,5 +1,10 @@
+import os
 import pytest
 from httpx import ASGITransport, AsyncClient
+
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-health")
+os.environ.setdefault("MONGODB_URL", "mongodb://localhost:27017")
+
 from app.main import app
 
 
