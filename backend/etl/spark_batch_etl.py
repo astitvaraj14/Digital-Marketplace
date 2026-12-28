@@ -13,10 +13,8 @@ load_dotenv()
 class SparkBatchETL:
 
     def __init__(self):
-        self.mongo_uri = os.getenv("MONGO_URI")
-        self.db_name = os.getenv(
-            "DB_NAME", "smartcart_member5_dev"
-        )
+        self.mongo_uri = os.getenv("MONGO_URI") or os.getenv("MONGODB_URL")
+        self.db_name = os.getenv("DB_NAME") or os.getenv("DATABASE_NAME", "smartcart_member5_dev")
 
         if not self.mongo_uri:
             raise ValueError("MONGO_URI is missing.")

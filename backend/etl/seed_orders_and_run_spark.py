@@ -7,7 +7,10 @@ from dotenv import load_dotenv
 from bson import ObjectId
 from pymongo import MongoClient
 
-from backend.etl.spark_batch_etl import SparkBatchETL
+try:
+    from etl.spark_batch_etl import SparkBatchETL
+except ImportError:
+    from backend.etl.spark_batch_etl import SparkBatchETL
 
 load_dotenv()
 
@@ -47,7 +50,7 @@ def seed_demo_orders(db):
             items.append({
                 "product": product["_id"],
                 "seller": ObjectId(),
-                "name": product.get("name", "Demo Product"),
+                "name": product.get("name") or product.get("title", "Demo Product"),
                 "price": float(product.get("price", 100)),
                 "quantity": random.randint(1, 3)
             })
@@ -82,10 +85,8 @@ def seed_demo_orders(db):
 
 
 def main():
-    mongo_uri = os.getenv("MONGO_URI")
-    db_name = os.getenv(
-        "DB_NAME", "smartcart_member5_dev"
-    )
+    mongo_uri = os.getenv("MONGO_URI") or os.getenv("MONGODB_URL")
+    db_name = os.getenv("DB_NAME") or os.getenv("DATABASE_NAME", "smartcart_member5_dev")
 
     if not mongo_uri:
         raise ValueError("MONGO_URI is missing.")
