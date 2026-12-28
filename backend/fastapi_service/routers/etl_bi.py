@@ -7,9 +7,14 @@ from bson import ObjectId
 from fastapi import APIRouter, HTTPException, UploadFile, File
 from dotenv import load_dotenv
 from fastapi.responses import FileResponse
-from backend.etl.report_exporter import ReportExporter
-from backend.etl.bi_aggregator import BIAggregator
-from backend.etl.pandas_etl import PandasETL
+try:
+    from etl.report_exporter import ReportExporter
+    from etl.bi_aggregator import BIAggregator
+    from etl.pandas_etl import PandasETL
+except ImportError:
+    from backend.etl.report_exporter import ReportExporter
+    from backend.etl.bi_aggregator import BIAggregator
+    from backend.etl.pandas_etl import PandasETL
 
 load_dotenv()
 
@@ -97,8 +102,8 @@ async def trigger_import(file: UploadFile = File(...)):
 
 @router.get("/dashboard-kpis")
 def dashboard_kpis():
-    mongo_uri = os.getenv("MONGO_URI")
-    db_name = os.getenv("DB_NAME", "smartcart_member5_dev")
+    mongo_uri = os.getenv("MONGO_URI") or os.getenv("MONGODB_URL")
+    db_name = os.getenv("DB_NAME") or os.getenv("DATABASE_NAME", "smartcart_member5_dev")
 
     if not mongo_uri:
         raise HTTPException(

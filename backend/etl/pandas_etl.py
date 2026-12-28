@@ -8,7 +8,10 @@ import pandas as pd
 from dotenv import load_dotenv
 from pymongo import MongoClient, UpdateOne
 
-from backend.etl.validator import IngestValidator
+try:
+    from etl.validator import IngestValidator
+except ImportError:
+    from backend.etl.validator import IngestValidator
 
 load_dotenv()
 
@@ -17,8 +20,8 @@ class PandasETL:
     """Batch catalog ETL: validate, clean, archive and upsert products."""
 
     def __init__(self):
-        self.mongo_uri = os.getenv("MONGO_URI")
-        self.db_name = os.getenv("DB_NAME", "smartcart_member5_dev")
+        self.mongo_uri = os.getenv("MONGO_URI") or os.getenv("MONGODB_URL")
+        self.db_name = os.getenv("DB_NAME") or os.getenv("DATABASE_NAME", "smartcart_member5_dev")
         self.s3_bucket = os.getenv("AWS_S3_BUCKET")
 
         self.client = None

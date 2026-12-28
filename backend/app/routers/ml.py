@@ -16,9 +16,10 @@ from pydantic import (
     Field
 )
 
-from ml.cold_start import (
-    get_cold_start_recommendations
-)
+try:
+    from ml.cold_start import get_cold_start_recommendations
+except ImportError:
+    from backend.ml.cold_start import get_cold_start_recommendations
 
 
 router = APIRouter(

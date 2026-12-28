@@ -15,10 +15,10 @@ load_dotenv()
 
 class ReportExporter:
     def __init__(self, mongo_uri=None, db_name=None, s3_bucket=None):
-        mongo_uri = mongo_uri or os.getenv("MONGO_URI")
+        mongo_uri = mongo_uri or os.getenv("MONGO_URI") or os.getenv("MONGODB_URL")
         db_name = db_name or os.getenv(
-            "DB_NAME", "smartcart_member5_dev"
-        )
+            "DB_NAME"
+        ) or os.getenv("DATABASE_NAME", "smartcart_member5_dev")
         s3_bucket = s3_bucket or os.getenv("AWS_S3_BUCKET")
 
         if not mongo_uri:

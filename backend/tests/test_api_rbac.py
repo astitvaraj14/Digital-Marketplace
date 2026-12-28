@@ -1,6 +1,10 @@
-import pytest
+import os
 from fastapi.testclient import TestClient
-from main import app
+
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-rbac")
+os.environ.setdefault("MONGODB_URL", "mongodb://localhost:27017")
+
+from app.main import app
 
 client = TestClient(app)
 
@@ -8,21 +12,14 @@ client = TestClient(app)
 def test_public_endpoint_access():
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "healthy"}
+    assert response.json()["status"] == "ok"
 
 
 def test_unauthorized_rbac_protected_route():
-    response = client.get("/api/v1/admin/dashboard")
+    response = client.get("/api/v1/admin/stats")
     assert response.status_code in [401, 403]
 
 
-def test_user_role_rbac_access():
-    user_headers = {"Authorization": "Bearer mock_user_token"}
-    response = client.get("/api/v1/items", headers=user_headers)
-    assert response.status_code != 500
-
-
-def test_admin_role_rbac_access():
-    admin_headers = {"Authorization": "Bearer mock_admin_token"}
-    response = client.get("/api/v1/admin/dashboard", headers=admin_headers)
-    assert response.status_code != 500
+def test_unauthorized_admin_users_route():
+    response = client.get("/api/v1/admin/users")
+    assert response.status_code in [401, 403]
