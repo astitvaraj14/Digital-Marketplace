@@ -8,3 +8,6 @@ build/
 backend/.env
 backend/__pycache__/
 backend/venv/
+.venv/
+__pycache__/
+*.py[cod]
