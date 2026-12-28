@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
+import { resolveFallbackImage, resolveProductImage } from "../utils/productImage";
 import { Trash2, ShoppingCart, ArrowRight, ArrowLeft, ShieldCheck } from "lucide-react";
 
 function Cart() {
@@ -182,11 +183,7 @@ function Cart() {
                 const pid = String(item.product_id || item.productId?._id || item.productId);
                 const title = item.title || item.productId?.title || item.productId?.name || "Product";
                 const price = Number(item.price ?? item.productId?.price ?? 0);
-                const imgUrl =
-                  item.imageUrl ||
-                  item.productId?.imageUrl ||
-                  item.productId?.image ||
-                  "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop";
+                const imgUrl = resolveProductImage(item);
 
                 return (
                   <div
@@ -196,6 +193,10 @@ function Cart() {
                     <img
                       src={imgUrl}
                       alt={title}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = resolveFallbackImage(item);
+                      }}
                       className="w-24 h-24 object-cover rounded-xl bg-slate-100 flex-shrink-0"
                     />
 

@@ -42,7 +42,7 @@ DEMO_PRODUCTS = [
         "price": 149.99,
         "category": "Electronics",
         "stock": 25,
-        "imageUrl": "https://via.placeholder.com/400x300?text=ANC+Headphones",
+        "imageUrl": "/products/headphones.jpg",
     },
     {
         "title": "ErgoFlow Mechanical Keyboard 75%",
@@ -50,7 +50,7 @@ DEMO_PRODUCTS = [
         "price": 119.00,
         "category": "Electronics",
         "stock": 18,
-        "imageUrl": "https://via.placeholder.com/400x300?text=Mechanical+Keyboard",
+        "imageUrl": "/products/keyboard.jpg",
     },
     {
         "title": "BrewCraft Insulated Pour-Over Carafe",
@@ -58,7 +58,7 @@ DEMO_PRODUCTS = [
         "price": 44.50,
         "category": "Home & Kitchen",
         "stock": 40,
-        "imageUrl": "https://via.placeholder.com/400x300?text=Pour-Over+Carafe",
+        "imageUrl": "/products/carafe.jpg",
     },
     {
         "title": "UrbanTrek Commuter Backpack 24L",
@@ -66,7 +66,7 @@ DEMO_PRODUCTS = [
         "price": 79.00,
         "category": "Accessories",
         "stock": 30,
-        "imageUrl": "https://via.placeholder.com/400x300?text=Commuter+Backpack",
+        "imageUrl": "/products/backpack.jpg",
     },
 ]
 
@@ -124,6 +124,12 @@ async def seed_demo_data(reset: bool = False) -> None:
             {"title": p["title"], "seller_id": seller_id}
         )
         if existing_prod:
+            if "via.placeholder.com" in (existing_prod.get("imageUrl") or ""):
+                await db["products"].update_one(
+                    {"_id": existing_prod["_id"]},
+                    {"$set": {"imageUrl": p["imageUrl"]}},
+                )
+                existing_prod["imageUrl"] = p["imageUrl"]
             seeded_products.append(existing_prod)
         else:
             doc = {

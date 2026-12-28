@@ -63,7 +63,7 @@ class ProductCreate(BaseModel):
     price: float = Field(..., gt=0)
     category: str
     stock: int = Field(..., ge=0)
-    imageUrl: Optional[str] = "https://via.placeholder.com/300"
+    imageUrl: Optional[str] = None
 
 
 class ProductUpdate(BaseModel):

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
+import { resolveFallbackImage, resolveProductImage } from "../utils/productImage";
 import {
   ShoppingCart,
   Star,
@@ -47,10 +48,7 @@ function ProductDetail() {
 
   const productId = String(product?._id || product?.id || id);
   const productTitle = product?.title || product?.name || "Unnamed Product";
-  const productImage =
-    product?.imageUrl ||
-    product?.image ||
-    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop";
+  const productImage = resolveProductImage(product);
   const categoryLabel =
     typeof product?.categoryId === "object"
       ? product.categoryId?.name
@@ -163,6 +161,10 @@ function ProductDetail() {
               <img
                 src={productImage}
                 alt={productTitle}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = resolveFallbackImage(product);
+                }}
                 className="w-full h-full object-cover"
               />
               <span

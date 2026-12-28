@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Star, Eye } from "lucide-react";
+import { resolveFallbackImage, resolveProductImage } from "../utils/productImage";
 
 function ProductCard({ product }) {
   const navigate = useNavigate();
@@ -8,10 +9,7 @@ function ProductCard({ product }) {
   const productId = product?._id || product?.id;
   const productTitle = product?.title || product?.name || "Unnamed Product";
 
-  const image =
-    product?.imageUrl ||
-    product?.image ||
-    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop";
+  const image = resolveProductImage(product);
 
   const categoryName =
     typeof product?.categoryId === "object"
@@ -36,6 +34,10 @@ function ProductCard({ product }) {
         <img
           src={image}
           alt={productTitle}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = resolveFallbackImage(product);
+          }}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />
 
