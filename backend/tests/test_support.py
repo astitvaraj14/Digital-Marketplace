@@ -236,30 +236,12 @@ async def test_seller_can_resolve_own_product_ticket_and_not_others():
 
 
 @pytest.mark.asyncio
-async def test_seller_without_personal_products_sees_shared_catalog_tickets():
-    now = datetime.now(timezone.utc)
-    ticket_doc = {
-        "_id": "ticket-shared-1",
-        "user_id": "cust-1",
-        "user_name": "Astitva",
-        "user_email": "cust@example.com",
-        "order_id": "ord-1",
-        "product_id": "prod-seeded-1",
-        "product_title": "Laptop Sleeve",
-        "seller_id": "legacy-demo-seller",
-        "issue_type": "Item Not Received",
-        "subject": "Delivery update",
-        "description": "Waiting for tracking details.",
-        "status": "Open",
-        "admin_note": None,
-        "createdAt": now,
-        "updatedAt": now,
-    }
-    mock_db = _make_mock_db(ticket_doc=ticket_doc, seller_products=[])
+async def test_new_seller_without_products_does_not_see_other_seller_tickets():
+    mock_db = _make_mock_db(ticket_doc=None, seller_products=[])
     app.dependency_overrides[get_current_user] = lambda: {
-        "id": "abhi-seller",
-        "name": "Abhi",
-        "email": "abhi202456@gmail.com",
+        "id": "new-seller",
+        "name": "New Seller",
+        "email": "newseller@example.com",
         "role": "seller",
     }
     app.dependency_overrides[get_database] = lambda: mock_db
@@ -269,9 +251,9 @@ async def test_seller_without_personal_products_sees_shared_catalog_tickets():
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             res = await client.get("/api/v1/support")
             assert res.status_code == 200
-            data = res.json()
-            assert len(data) == 1
-            assert data[0]["_id"] == "ticket-shared-1"
-            mock_db["support_tickets"].find.assert_called_once_with({})
+            assert res.json() == []
+            mock_db["support_tickets"].find.assert_called_once_with(
+                {"$or": [{"seller_id": {"$in": ["new-seller"]}}]}
+            )
     finally:
         app.dependency_overrides.clear()

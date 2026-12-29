@@ -37,7 +37,7 @@ const ProductManagement = () => {
       const uid = String(user?._id || user?.id || "");
       const mine = uid
         ? list.filter((p) => String(p.seller_id || p.sellerId || "") === uid)
-        : list;
+        : [];
       setProducts(mine);
     } catch (err) {
       setError(

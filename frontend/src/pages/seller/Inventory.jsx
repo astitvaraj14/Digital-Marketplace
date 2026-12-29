@@ -21,7 +21,7 @@ const Inventory = () => {
       const uid = String(user?._id || user?.id || "");
       const mine = uid
         ? list.filter((p) => String(p.seller_id || p.sellerId || "") === uid)
-        : list;
+        : [];
       setProducts(mine);
       const initial = {};
       for (const p of mine) {
