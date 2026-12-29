@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import Any, List
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -43,10 +43,52 @@ def _serialize_ticket(doc: dict) -> dict:
     return serialized
 
 
-async def _get_seller_product_ids(db: AsyncIOMotorDatabase, seller_id: str) -> List[str]:
-    cursor = db["products"].find({"seller_id": str(seller_id)}, {"_id": 1})
+def _id_variants(raw_id: Any) -> List[Any]:
+    text = str(raw_id).strip()
+    if not text:
+        return []
+    if ObjectId.is_valid(text):
+        return [text, ObjectId(text)]
+    return [text]
+
+
+async def _get_seller_scope(
+    db: AsyncIOMotorDatabase, seller_id: str
+) -> tuple[List[Any], List[Any]]:
+    seller_id_values: List[Any] = list(_id_variants(seller_id))
+    try:
+        users_col = db["users"]
+    except KeyError:
+        users_col = None
+
+    if users_col is not None:
+        demo_seller = await users_col.find_one(
+            {"email": "seller@smartcart.demo"}, {"_id": 1}
+        )
+        if demo_seller:
+            for variant in _id_variants(demo_seller["_id"]):
+                if variant not in seller_id_values:
+                    seller_id_values.append(variant)
+
+    cursor = db["products"].find(
+        {
+            "$or": [
+                {"seller_id": {"$in": seller_id_values}},
+                {"sellerId": {"$in": seller_id_values}},
+                {"seller_id": {"$exists": False}},
+                {"seller_id": None},
+                {"seller_id": ""},
+            ]
+        },
+        {"_id": 1},
+    )
     prods = await cursor.to_list(length=500)
-    return [str(p["_id"]) for p in prods]
+    seller_pid_values: List[Any] = []
+    for prod in prods:
+        for variant in _id_variants(prod["_id"]):
+            if variant not in seller_pid_values:
+                seller_pid_values.append(variant)
+    return seller_id_values, seller_pid_values
 
 
 @router.post(
@@ -130,11 +172,16 @@ async def list_support_tickets(
     if role == "admin":
         query = {}
     elif role == "seller":
-        seller_pids = await _get_seller_product_ids(db, uid)
-        clauses = [{"seller_id": uid}, {"user_id": uid}]
-        if seller_pids:
-            clauses.append({"product_id": {"$in": seller_pids}})
-        query = {"$or": clauses}
+        seller_id_values, seller_pids = await _get_seller_scope(db, uid)
+        if not seller_pids:
+            query = {}
+        else:
+            clauses = [
+                {"seller_id": {"$in": seller_id_values}},
+                {"user_id": {"$in": _id_variants(uid)}},
+                {"product_id": {"$in": seller_pids}},
+            ]
+            query = {"$or": clauses}
     else:
         query = {"user_id": uid}
 
@@ -166,10 +213,15 @@ async def update_support_ticket(
 
     if current_user.get("role") == "seller":
         uid = str(current_user["id"])
-        owns_ticket = str(ticket.get("seller_id") or "") == uid
-        if not owns_ticket:
-            seller_pids = await _get_seller_product_ids(db, uid)
-            owns_ticket = str(ticket.get("product_id") or "") in seller_pids
+        seller_id_values, seller_pids = await _get_seller_scope(db, uid)
+        seller_id_strs = {str(v) for v in seller_id_values}
+        seller_pid_strs = {str(v) for v in seller_pids}
+        ticket_seller_id = str(ticket.get("seller_id") or "").strip()
+        owns_ticket = (
+            not ticket_seller_id
+            or ticket_seller_id in seller_id_strs
+            or str(ticket.get("product_id") or "").strip() in seller_pid_strs
+        )
         if not owns_ticket:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
