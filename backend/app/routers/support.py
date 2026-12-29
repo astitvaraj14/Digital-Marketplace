@@ -56,28 +56,14 @@ async def _get_seller_scope(
     db: AsyncIOMotorDatabase, seller_id: str
 ) -> tuple[List[Any], List[Any]]:
     seller_id_values: List[Any] = list(_id_variants(seller_id))
-    try:
-        users_col = db["users"]
-    except KeyError:
-        users_col = None
-
-    if users_col is not None:
-        demo_seller = await users_col.find_one(
-            {"email": "seller@smartcart.demo"}, {"_id": 1}
-        )
-        if demo_seller:
-            for variant in _id_variants(demo_seller["_id"]):
-                if variant not in seller_id_values:
-                    seller_id_values.append(variant)
+    if not seller_id_values:
+        return [], []
 
     cursor = db["products"].find(
         {
             "$or": [
                 {"seller_id": {"$in": seller_id_values}},
                 {"sellerId": {"$in": seller_id_values}},
-                {"seller_id": {"$exists": False}},
-                {"seller_id": None},
-                {"seller_id": ""},
             ]
         },
         {"_id": 1},
@@ -173,15 +159,10 @@ async def list_support_tickets(
         query = {}
     elif role == "seller":
         seller_id_values, seller_pids = await _get_seller_scope(db, uid)
-        if not seller_pids:
-            query = {}
-        else:
-            clauses = [
-                {"seller_id": {"$in": seller_id_values}},
-                {"user_id": {"$in": _id_variants(uid)}},
-                {"product_id": {"$in": seller_pids}},
-            ]
-            query = {"$or": clauses}
+        clauses = [{"seller_id": {"$in": seller_id_values}}]
+        if seller_pids:
+            clauses.append({"product_id": {"$in": seller_pids}})
+        query = {"$or": clauses}
     else:
         query = {"user_id": uid}
 
@@ -218,8 +199,7 @@ async def update_support_ticket(
         seller_pid_strs = {str(v) for v in seller_pids}
         ticket_seller_id = str(ticket.get("seller_id") or "").strip()
         owns_ticket = (
-            not ticket_seller_id
-            or ticket_seller_id in seller_id_strs
+            ticket_seller_id in seller_id_strs
             or str(ticket.get("product_id") or "").strip() in seller_pid_strs
         )
         if not owns_ticket:

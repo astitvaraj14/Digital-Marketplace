@@ -235,42 +235,36 @@ def _id_variants(raw_id: Any) -> List[Any]:
     return [text]
 
 
-async def _seller_order_query(db: AsyncIOMotorDatabase, uid: str) -> dict:
-    seller_id_values: List[Any] = list(_id_variants(uid))
-    demo_seller = await db["users"].find_one(
-        {"email": "seller@smartcart.demo"}, {"_id": 1}
-    )
-    if demo_seller:
-        for variant in _id_variants(demo_seller["_id"]):
-            if variant not in seller_id_values:
-                seller_id_values.append(variant)
-
+async def _get_own_seller_product_ids(db: AsyncIOMotorDatabase, uid: str) -> List[Any]:
+    uid_variants = _id_variants(uid)
+    if not uid_variants:
+        return []
     seller_prods = await db["products"].find(
         {
             "$or": [
-                {"seller_id": {"$in": seller_id_values}},
-                {"sellerId": {"$in": seller_id_values}},
-                {"seller_id": {"$exists": False}},
-                {"seller_id": None},
-                {"seller_id": ""},
+                {"seller_id": {"$in": uid_variants}},
+                {"sellerId": {"$in": uid_variants}},
             ]
         },
         {"_id": 1},
     ).to_list(length=500)
-
-    # Match SellerDashboard shared-catalog fallback when a seller has no personal/demo listings matched.
-    if not seller_prods:
-        return {}
-
     seller_pid_values: List[Any] = []
     for prod in seller_prods:
         for variant in _id_variants(prod["_id"]):
             if variant not in seller_pid_values:
                 seller_pid_values.append(variant)
+    return seller_pid_values
+
+
+async def _seller_order_query(
+    db: AsyncIOMotorDatabase, uid: str, seller_pid_values: List[Any] | None = None
+) -> dict:
+    uid_variants = _id_variants(uid)
+    if seller_pid_values is None:
+        seller_pid_values = await _get_own_seller_product_ids(db, uid)
 
     clauses: List[dict[str, Any]] = [
-        {"user_id": {"$in": _id_variants(uid)}},
-        {"seller_ids": {"$in": seller_id_values}},
+        {"seller_ids": {"$in": uid_variants}},
     ]
     if seller_pid_values:
         clauses.append({"items.product_id": {"$in": seller_pid_values}})
@@ -284,16 +278,34 @@ async def list_orders(
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
     role = current_user.get("role")
+    seller_pid_strs: set[str] = set()
     if role == "admin":
         query = {}
     elif role == "seller":
-        query = await _seller_order_query(db, str(current_user["id"]))
+        seller_pids = await _get_own_seller_product_ids(db, str(current_user["id"]))
+        seller_pid_strs = {str(pid) for pid in seller_pids}
+        query = await _seller_order_query(db, str(current_user["id"]), seller_pids)
     else:
         query = {"user_id": str(current_user["id"])}
 
     cursor = db["orders"].find(query).sort("createdAt", -1)
     docs = await cursor.to_list(length=200)
-    return [OrderResponse.model_validate(_serialize_order(doc)) for doc in docs]
+
+    results: List[OrderResponse] = []
+    for doc in docs:
+        serialized = _serialize_order(doc)
+        if role == "seller" and seller_pid_strs:
+            own_items = [
+                item for item in serialized["items"] if item["product_id"] in seller_pid_strs
+            ]
+            if not own_items:
+                continue
+            serialized["items"] = own_items
+            serialized["total_amount"] = round(
+                sum(item["price"] * item["quantity"] for item in own_items), 2
+            )
+        results.append(OrderResponse.model_validate(serialized))
+    return results
 
 
 @router.patch("/orders/{order_id}/status", response_model=OrderResponse)

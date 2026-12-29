@@ -40,8 +40,8 @@ const SellerDashboard = () => {
       const uid = String(user?._id || user?.id || "");
       const mine = uid
         ? list.filter((p) => String(p.seller_id || p.sellerId || "") === uid)
-        : list;
-      setProducts(mine.length > 0 ? mine : list);
+        : [];
+      setProducts(mine);
       setOrders(Array.isArray(ordersRes.data) ? ordersRes.data : []);
       setTickets(Array.isArray(ticketsRes.data) ? ticketsRes.data : []);
     } catch (err) {
@@ -239,7 +239,9 @@ const SellerDashboard = () => {
         emptyText="No customer support queries for your products right now."
       />
 
-      <MLAnalyticsSection role="seller" />
+      {(products.length > 0 || orders.length > 0) && (
+        <MLAnalyticsSection role="seller" />
+      )}
     </div>
   );
 };
