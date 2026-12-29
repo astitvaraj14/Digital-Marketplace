@@ -86,12 +86,10 @@ const AIDescriptionModal = ({ onClose, onSave }) => {
           </h3>
 
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer'
-            }}
+            aria-label="Close modal"
+            className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
           >
             <X size={20} />
           </button>
