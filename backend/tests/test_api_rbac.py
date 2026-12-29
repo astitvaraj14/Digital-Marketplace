@@ -129,3 +129,51 @@ def test_seller_list_and_update_order_status():
         assert forbid_res.status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+def test_seller_without_matched_products_falls_back_to_shared_orders():
+    users_col = MagicMock()
+    users_col.find_one = AsyncMock(return_value=None)
+
+    products_col = MagicMock()
+    prod_cursor = MagicMock()
+    prod_cursor.to_list = AsyncMock(return_value=[])
+    products_col.find.return_value = prod_cursor
+
+    order_doc = {
+        "_id": "ord-shared-1",
+        "user_id": "cust-1",
+        "items": [{"product_id": "prod-seeded-1", "title": "Laptop Sleeve", "price": 799.0, "quantity": 1}],
+        "total_amount": 799.0,
+        "shipping_address": "Bengaluru",
+        "payment_method": "UPI",
+        "status": "Confirmed",
+    }
+    orders_col = MagicMock()
+    orders_cursor = MagicMock()
+    orders_cursor.sort.return_value = orders_cursor
+    orders_cursor.to_list = AsyncMock(return_value=[order_doc])
+    orders_col.find.return_value = orders_cursor
+
+    mock_db = MagicMock()
+    mock_db.__getitem__.side_effect = lambda name: {
+        "users": users_col,
+        "products": products_col,
+        "orders": orders_col,
+    }[name]
+
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": "abhi-seller",
+        "role": "seller",
+    }
+    app.dependency_overrides[get_database] = lambda: mock_db
+
+    try:
+        res = client.get("/api/v1/orders")
+        assert res.status_code == 200
+        data = res.json()
+        assert len(data) == 1
+        assert data[0]["_id"] == "ord-shared-1"
+        orders_col.find.assert_called_once_with({})
+    finally:
+        app.dependency_overrides.clear()
