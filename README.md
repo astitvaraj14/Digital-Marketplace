@@ -31,6 +31,19 @@ MongoDB Atlas / Local MongoDB (users, products, carts, orders, reviews, support_
 
 ---
 
+## Team Members & Contributions
+
+| Member | Git Branches | Key Contributions |
+|---|---|---|
+| **Astitva Raj** | `astitva/auth`, `python-backend`, `integration`, `phase-2-integration`, `main` | JWT auth & RBAC (`security.py`, `auth.py`), FastAPI backend migration & core CRUD routers, seller isolation, Render deployment, documentation & integration |
+| **Arsalan** (`Arsalan4u`) | `arsalan/frontend`, `cloud-devops` | Marketplace & seller frontend foundation, Docker Compose & Dockerfiles, Nginx config, GitHub Actions CI, AWS IAM policy, S3 CORS & Lambda daily summary |
+| **Madhurendra Giri** (`Madhu Rendra`) | `madhurendra/seller-products`, `frontend-development` | Product listing & seller routes, React Phase 2 integration (`ErrorBoundary.jsx`, AI/ML/ETL UI components, ProtectedRoute & Axios integration) |
+| **Gagana M R** (`Gagana1303`) | `gagana/admin`, `data-engineering` | Admin dashboard & seller moderation, Pandas & PySpark ETL pipelines (`pandas_etl.py`, `validator.py`, `spark_batch_etl.py`, `bi_aggregator.py`, `report_exporter.py`), `/api/v1/etl-bi/*` |
+| **Indushree N** | `indushree/customer-marketplace`, `generative-ai` | Customer marketplace & order flows, Google Gemini GenAI services (`genai_assistant.py`, `genai_copywriter.py`, `genai_reporter.py`, `genai_reviews.py`, `genai_retriever.py`, `genai_cache.py`), GenAI tests |
+| **Prashant Kasar** | `prashant/database-inventory`, `machine-learning` | Seller inventory management, Scikit-Learn ML training & evaluation (`train_recommender.py`, `train_forecaster.py`, `train_segmentation.py`, `cold_start.py`), ML artifacts & `/api/v1/ml/*` APIs |
+
+---
+
 ## Project Documentation (`docs/`)
 
 - [SRS & System Architecture + DB Schema / ERD](docs/SRS_AND_ARCHITECTURE.md)
