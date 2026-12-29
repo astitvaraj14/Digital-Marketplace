@@ -43,16 +43,28 @@ See [SRS & System Architecture](SRS_AND_ARCHITECTURE.md) for the complete archit
 ---
 
 ## 4. Testing Summary
-- **Backend Automated Suite:** `25 passed` via `pytest` covering RBAC, health, customer support workflows, GenAI resilience/caching, and Pandas/validator ETL tests.
+- **Backend Automated Suite:** `27 passed` via `pytest` covering RBAC, seller isolation, health, customer support workflows, GenAI resilience/caching, and Pandas/validator ETL tests.
 - **Frontend Build:** `npm run build` cleanly compiles production assets (`dist/`).
 - Full test matrix & defect resolution log in [TESTING_AND_AWS_RUNBOOK.md](TESTING_AND_AWS_RUNBOOK.md).
 
 ---
 
-## 5. Screenshots & Live AWS Proof (Attach Before Export to PDF)
-- `[Insert Screenshot: Marketplace Catalog & Product Filters]`
-- `[Insert Screenshot: Ask AI Shopping Assistant & Product Comparison]`
-- `[Insert Screenshot: Seller Dashboard (Orders, 0–100% Performance Analysis, AI Copywriter)]`
-- `[Insert Screenshot: Admin Dashboard (CSV ETL Upload, ML Charts, Executive BI Report)]`
-- `[Insert Screenshot: PySpark Terminal Output (Category-Wise Revenue & User Patterns)]`
-- `[Insert Screenshot: AWS EC2 Running Containers / S3 Bucket / CloudWatch Logs / AWS Budget Alert]`
+## 5. Implementation & Deployment Screenshots
+
+### 5.1 Marketplace Catalog, Hybrid ML Recommendations & Product Filters
+![Marketplace Catalog & Filters](screenshots/01_marketplace.jpg)
+
+### 5.2 Grounded Ask AI Shopping Assistant
+![Ask AI Shopping Assistant](screenshots/02_ai_assistant.jpg)
+
+### 5.3 Seller Dashboard (Isolated Store & 0–100% Performance Scorecard)
+![Seller Dashboard & Scorecard](screenshots/03_seller_dashboard.jpg)
+
+### 5.4 Admin ETL Pipeline Control & BI Health
+![Admin ETL & BI Dashboard](screenshots/04_admin_etl_bi.png)
+
+### 5.5 PySpark Batch ETL Output (Category-Wise Revenue & User Purchase Patterns)
+![PySpark Terminal Output](screenshots/06_pyspark_output.png)
+
+### 5.6 Live Cloud Deployment (Render Python 3 FastAPI Backend)
+![Render Deployment Proof](screenshots/05_render_deployment.jpg)
