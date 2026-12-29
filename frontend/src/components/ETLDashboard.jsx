@@ -88,17 +88,7 @@ const ETLDashboard = () => {
         <button
           type="button"
           onClick={loadKpis}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '11px',
-            padding: '5px 10px',
-            borderRadius: '6px',
-            border: '1px solid #CBD5E1',
-            background: '#F8FAFC',
-            cursor: 'pointer',
-          }}
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
         >
           <RefreshCw size={12} />
           Refresh BI KPIs
