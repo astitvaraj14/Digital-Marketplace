@@ -226,28 +226,55 @@ async def create_order(
     return OrderResponse.model_validate(_serialize_order(order_doc))
 
 
+def _id_variants(raw_id: Any) -> List[Any]:
+    text = str(raw_id).strip()
+    if not text:
+        return []
+    if ObjectId.is_valid(text):
+        return [text, ObjectId(text)]
+    return [text]
+
+
 async def _seller_order_query(db: AsyncIOMotorDatabase, uid: str) -> dict:
-    seller_ids = [uid]
+    seller_id_values: List[Any] = list(_id_variants(uid))
     demo_seller = await db["users"].find_one(
         {"email": "seller@smartcart.demo"}, {"_id": 1}
     )
-    if demo_seller and str(demo_seller["_id"]) not in seller_ids:
-        seller_ids.append(str(demo_seller["_id"]))
+    if demo_seller:
+        for variant in _id_variants(demo_seller["_id"]):
+            if variant not in seller_id_values:
+                seller_id_values.append(variant)
 
     seller_prods = await db["products"].find(
-        {"seller_id": {"$in": seller_ids}}, {"_id": 1}
+        {
+            "$or": [
+                {"seller_id": {"$in": seller_id_values}},
+                {"sellerId": {"$in": seller_id_values}},
+                {"seller_id": {"$exists": False}},
+                {"seller_id": None},
+                {"seller_id": ""},
+            ]
+        },
+        {"_id": 1},
     ).to_list(length=500)
-    seller_pids = [str(p["_id"]) for p in seller_prods]
-    seller_oids = [p["_id"] for p in seller_prods]
+
+    # Match SellerDashboard shared-catalog fallback when a seller has no personal/demo listings matched.
+    if not seller_prods:
+        return {}
+
+    seller_pid_values: List[Any] = []
+    for prod in seller_prods:
+        for variant in _id_variants(prod["_id"]):
+            if variant not in seller_pid_values:
+                seller_pid_values.append(variant)
 
     clauses: List[dict[str, Any]] = [
-        {"user_id": uid},
-        {"seller_ids": {"$in": seller_ids}},
+        {"user_id": {"$in": _id_variants(uid)}},
+        {"seller_ids": {"$in": seller_id_values}},
     ]
-    if seller_pids:
-        clauses.append({"items.product_id": {"$in": seller_pids}})
-    if seller_oids:
-        clauses.append({"items.product": {"$in": seller_oids}})
+    if seller_pid_values:
+        clauses.append({"items.product_id": {"$in": seller_pid_values}})
+        clauses.append({"items.product": {"$in": seller_pid_values}})
     return {"$or": clauses}
 
 
